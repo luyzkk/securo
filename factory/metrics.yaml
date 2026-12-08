@@ -1,0 +1,22 @@
+# Os sinais do produto, com os nomes que a fábrica usa. A estação monitor lê este arquivo e a estação report cita as
+# métricas por estes nomes. São proposta da instalação (2026-12-08): o dono ainda não confirmou.
+# `status: not measured yet` quer dizer que ainda não há medição: diga isso, nunca um número.
+
+metrics:
+  saldos_conferem:
+    what: no fechamento do mês, o saldo de cada conta no Securo bate com o extrato do banco
+    target: todas as contas batendo
+    status: not measured yet
+    note: depende de o dono dizer onde roda a instância que ele usa
+
+  backup_restauravel:
+    what: o backup mais recente do banco da instância do dono foi restaurado com sucesso num banco de teste
+    target: um teste de restauração por mês, e sempre antes de aplicar migration nova
+    status: not measured yet
+    note: a fábrica ainda não sabe onde fica o backup
+
+  atraso_do_upstream:
+    what: quantos commits a main do projeto original tem que a main do fork ainda não tem
+    how: git fetch upstream && git rev-list --count origin/main..upstream/main
+    target: zero depois de cada versão nova do projeto original
+    status: 0 em 2026-12-08, na instalação (o fork foi criado na upstream/main daquele dia)

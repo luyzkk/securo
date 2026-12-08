@@ -1,0 +1,128 @@
+# factory-core defaults. Every product's factory/factory.yaml extends this file; factory-resolve.ts prints the merged
+# result, and that output is the only version agents read. Field meanings:
+#   do            the order, in plain words
+#   skill         the skill that carries it out (.agents/skills/<name>/SKILL.md); none means the product's AGENTS.md
+#   stop_when     when the station is done
+#   report        what to tell the owner when leaving the station
+#   needs         who must say OK before acting: agent (nobody) or owner
+#   enforced_by   what stops a mistake: a script or hook name, or `you` when only the agent's care does
+#   max_rounds    review only: the most review rounds before reporting the state as it is (a positive integer)
+#   reviewer      review only: "<provider> <model>" to review with; a product may name another, e.g. "codex gpt-6.1-sol"
+#   effort        review only: the reasoning effort to start the reviewer with, one word, e.g. high
+#   checks        prove only: the product's check commands, run on the commit you will push
+#   when_relevant prove only: when a check applies, e.g. which changes need which check
+#   not_proof_of  prove only: what a passing check does not prove; report those as not tested unless run for real
+#   howto         prove only: how to run the checks, e.g. the docs that say how
+# Products override a station by repeating its id with the fields they change, drop it with `remove: true`, and add
+# their own stations with `after: <id>`.
+
+version: 1
+workflow: trunk   # everything lands on the trunk (main or master; the resolved factory's `trunk`); unfinished work goes in behind a flag
+enforce_trunk: false   # true: the pre-push hook refuses pushing any ref but the trunk and tags; read from the trunk's factory.yaml, written exactly like this
+
+# Which changes take the short path: isolate, build, the product's checks, integrate and a one-line report. A change is
+# trivial only when every item holds; when unsure, it isn't. Everything else walks every station. A product replaces
+# the whole list by repeating `trivial:` in its factory.yaml (`trivial: []` makes nothing trivial).
+trivial:
+  - nothing a customer, a test or a deploy would notice changes, as with a typo, wording in docs or comments, or formatting
+  - it touches no risk area in factory/risk.yaml
+  - it is one small commit you can describe in one line
+
+# Which model does the work; the factory skill says how to use it. A product overrides any key by repeating it under
+# `models:` in its factory.yaml. Models are "<provider> <model>", like the review station's reviewer.
+models:
+  default: anthropic claude-opus-5-5   # every session starts here
+  effort: medium                       # the default's starting effort; raise it one level before escalating
+  escalate: anthropic claude-fable-5-2   # the larger model, in a new session, only when an escalate_when item holds
+  escalate_when:
+    - a big change, such as a large refactor, a migration or the design of an architecture
+    - a 3D scene or a complex game built from scratch
+    - a problem the default model at a higher effort could not solve
+    - hours of unattended work coordinating other agents
+  # Subagents, only for work that runs in parallel with the session's:
+  search: anthropic claude-haiku-5-5   # find files, read logs (read-only)
+  simple: anthropic claude-sonnet-5-5  # a simple, well-defined task
+  hard: anthropic claude-opus-5-5      # a hard task
+
+stations:
+  - id: intake
+    do: Restate the request as one outcome you can test. If it is a product, taste or one-way call only the owner can make, ask one question with your recommendation; otherwise decide and say what you assumed.
+    stop_when: the outcome and its check are written down
+    needs: agent
+    enforced_by: you
+
+  - id: isolate
+    do: Work in a detached worktree from the latest origin/<trunk>, never on a branch and never in a checkout another agent is using.
+    skill: factory-isolate
+    stop_when: you are in your own clean worktree at origin/<trunk>
+    needs: agent
+    enforced_by: pre-commit
+
+  - id: build
+    do: Make the smallest complete change in small commits, following the product's AGENTS.md. For a long task, split it into steps that each end with a check that passes or fails, and run it before the next step. Put anything not ready for customers behind a flag that is off by default. Don't stop while you still owe work (see Finishing work in the factory skill).
+    stop_when: the change is committed locally
+    needs: agent
+    enforced_by: you
+
+  - id: prove
+    do: Run the product's checks and record evidence proportional to the change; for changed behavior, show it failing before and passing after, and for a changed UI flow record it with the factory-ui-evidence skill.
+    skill: factory-prove
+    stop_when: the checks pass on the rebased commit and the evidence manifest exists
+    report: what was tested, how, and what was not tested
+    needs: agent
+    enforced_by: you
+
+  - id: review
+    do: For a nontrivial code or behavior change, have a fresh Amp thread on this station's `reviewer` at its `effort` review the diff, fix what it finds and rerun the checks, with a new thread each round, until no blocking finding remains or max_rounds is reached; never hand the review to a subagent or raise the cap yourself.
+    skill: factory-review
+    max_rounds: 3
+    reviewer: anthropic claude-sonnet-5-5
+    effort: high
+    stop_when: a round left no blocking finding open, new or held, and nothing changed after it; or the cap was reached and the open findings are in the manifest; or the manifest says why it was skipped (docs or copy only)
+    report: the rounds, who reviewed each, and every finding fixed, rejected with its reason, or left open
+    needs: agent
+    enforced_by: you
+
+  - id: risk-review
+    do: Run the risk check; for each area it names, produce the evidence the area asks for and wait for the owner's OK to that diff before adding the approval trailer.
+    skill: factory-risk-review
+    stop_when: the risk check passes for the commits you will push
+    report: the areas touched, the diff and the evidence
+    needs: owner
+    enforced_by: pre-push
+
+  - id: integrate
+    do: Rebase on origin/<trunk>, rerun the checks, and push the commit to the trunk. If the trunk is red, revert the failing change first.
+    skill: factory-integrate
+    stop_when: your commits are on origin/<trunk> and the checks are green there
+    report: integrated, not deployed
+    needs: agent
+    enforced_by: pre-push
+
+  - id: ship
+    do: Deploying, releasing, publishing or spending is the owner's call. Ask with the list of commits and what they change for customers; never do it on your own.
+    stop_when: the owner said OK and the product's ship steps ran
+    report: what is live, where, and how to roll it back
+    needs: owner
+    enforced_by: you
+
+  - id: monitor
+    do: After shipping, read the product's signals in metrics.yaml and report anything worse than before.
+    stop_when: the signals named in metrics.yaml were read
+    report: the numbers by their metrics.yaml names; say "not measured yet" where it says so
+    needs: agent
+    enforced_by: you
+
+  - id: report
+    do: Tell the owner the result first, then how it was verified and what was not, in their language and in plain words for a reader who did not see the work, with the screenshots and test output that prove it.
+    skill: factory-report
+    stop_when: every claim in the report has evidence
+    needs: agent
+    enforced_by: you
+
+triggers:
+  - id: factory-review-weekly
+    do: Review the factory with the factory-improve skill and propose at most three diffs to the owner.
+    skill: factory-improve
+    cadence: weekly
+    output: up to three proposed diffs to factory/, each with the evidence behind it; never applied without the owner

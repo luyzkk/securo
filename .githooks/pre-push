@@ -1,0 +1,138 @@
+#!/bin/sh
+# Risk gate (factory/risk.yaml): a push to the trunk (main or master) that touches a risk area needs a commit with
+# "Risk-approved: <area>, ... (<owner>)". Turn it on once per clone: git config core.hooksPath .githooks
+# The checker and the areas are read from the commit already on the trunk, so a push can't loosen its own check.
+# A push that changes the factory must also pass the trunk's factory-check, and a push that deletes the trunk or drops
+# commits already on it (a force push) is refused.
+# When the trunk's factory/factory.yaml says `enforce_trunk: true`, pushing any other branch is refused too, so work can't
+# reach the trunk through a pull request merged on the server, where no hook runs.
+# Stopped pushes are appended to <git common dir>/risk-check.log, which the weekly factory review reads.
+# The product's own push checks go in factory/hooks/pre-push, which runs after the gate passes, on every push, with
+# the same arguments and refs; it is in the factory area, so loosening it needs the owner.
+# Part of factory-core: installed by its sync script, never edited by hand in a product.
+
+zero=0000000000000000000000000000000000000000
+root=$(git rev-parse --show-toplevel)
+git_dir=$(git rev-parse --absolute-git-dir)
+checker_path=.factory-core/scripts/risk-check.ts
+product_hook=$root/factory/hooks/pre-push
+factory_paths="factory .factory-core .githooks .agents/skills .claude/skills .claude/agents/explore.md"
+status=0
+# The refs are read twice (by the gate, then by the product's hook), so keep them exactly as git sent them.
+refs=$(mktemp "${TMPDIR:-/tmp}/pre-push-refs.XXXXXX") || exit 1
+trap 'rm -f "$refs"' EXIT
+cat >"$refs"
+
+# enforce_trunk is read from the trunk the remote already has, so a push can't turn it off for itself.
+# A push to a URL has no remote-tracking refs of its own, so origin's stand in.
+for tracked in $(git symbolic-ref -q --short "refs/remotes/$1/HEAD" 2>/dev/null) "$1/main" "$1/master" \
+  $(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) origin/main origin/master; do
+  git rev-parse -q --verify "$tracked^{commit}" >/dev/null 2>&1 && break
+  tracked=
+done
+enforce_trunk=
+# factory-check accepts only the plain line this matches, so it and the YAML parser can't disagree.
+[ -n "$tracked" ] && git show "$tracked:factory/factory.yaml" 2>/dev/null |
+  grep -Eq '^enforce_trunk: true( +#.*)?$' && enforce_trunk=${tracked#*/}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Trunk only: every ref but the trunk and tags is refused, review namespaces (refs/for/*) and the other trunk name
+  # included; deleting one still goes through.
+  if [ -n "$enforce_trunk" ] && [ "$local_sha" != "$zero" ] && [ "$remote_ref" != "refs/heads/$enforce_trunk" ]; then
+    case "$remote_ref" in
+      refs/tags/*) ;;
+      *)
+        echo "trunk-only: this repository lands work only on $enforce_trunk (enforce_trunk in factory/factory.yaml), so pushing $remote_ref is refused. Push to the trunk instead: git push $1 HEAD:$enforce_trunk" >&2
+        status=1
+        continue ;;
+    esac
+  fi
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/master) trunk=${remote_ref#refs/heads/} ;;
+    *) continue ;;
+  esac
+  if [ "$local_sha" = "$zero" ]; then
+    echo "risk-check: this push deletes $trunk; the gate refuses it. Deleting the trunk is the owner's call, made outside this hook." >&2
+    status=1
+    continue
+  fi
+  if ! command -v bun >/dev/null 2>&1; then
+    echo "risk-check: bun is not installed here, so this push to $trunk can't be checked. Install Bun and push again." >&2
+    exit 1
+  fi
+  base=
+  if [ "$remote_sha" != "$zero" ]; then
+    # A push that doesn't contain what the trunk has (a force push, or one from a stale clone) would delete published
+    # commits, which the risk check never sees.
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+      echo "risk-check: this push would drop commits already on $trunk (a force push, or $trunk moved since your last fetch); the gate refuses it. Fetch, rebase on origin/$trunk and push again; rewriting the trunk is the owner's call, made outside this hook." >&2
+      status=1
+      continue
+    fi
+    base=$remote_sha
+  else
+    for tracked in "origin/$trunk" "github/$trunk"; do
+      base=$(git merge-base "$local_sha" "$tracked" 2>/dev/null) && break
+      base=
+    done
+  fi
+  if [ -z "$base" ]; then
+    echo "risk-check: can't tell what $trunk has; fetch $trunk and push again." >&2
+    exit 1
+  fi
+  # The checker runs from an empty folder with Bun's config and .env loading off, so a bunfig.toml preload, .env or
+  # tsconfig.json in the working tree can't run code before it or change its answer; --no-install keeps Bun from
+  # fetching packages, so a push never reaches the network. The config is an empty file rather than /dev/null: Git
+  # for Windows rewrites that argument to "nul", which crashes Bun.
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/risk-check.XXXXXX")
+  no_config=$scratch/no-config.toml
+  : >"$no_config"
+  checker=$scratch/risk-check.ts
+  # The checker on the trunk wins; the working tree's copy runs only until the trunk has one (the first install).
+  if ! git show "$base:$checker_path" >"$checker" 2>/dev/null && ! cp "$root/$checker_path" "$checker" 2>/dev/null || [ ! -s "$checker" ]; then
+    echo "risk-check: $checker_path is neither on $trunk nor in this checkout, so this push can't be checked; run factory-core's sync." >&2
+    rm -rf "$scratch"
+    exit 1
+  fi
+  (
+    cd "$scratch" || exit 1
+    unset BUN_OPTIONS
+    GIT_DIR=$git_dir GIT_WORK_TREE=$root \
+      RISK_CHECK_LOG="$(git --git-dir="$git_dir" rev-parse --path-format=absolute --git-common-dir)/risk-check.log" \
+      bun --no-env-file --config="$no_config" --no-install "$checker" "$base" "$local_sha"
+  ) || status=1
+  # A push that changes the factory is checked by the trunk's factory-check, run on a copy of the pushed commit's
+  # factory files, so a broken risk.yaml or factory.yaml can't land and quietly turn protection off. Git can't find a
+  # repository from that copy (GIT_CEILING_DIRECTORIES), so the check reads only the copy. Its warnings stay quiet here.
+  if [ -n "$(git diff --name-only "$base" "$local_sha" -- $factory_paths)" ]; then
+    tree=$scratch/tree
+    mkdir "$tree"
+    present=$(git ls-tree --name-only "$local_sha" -- $factory_paths)
+    [ -n "$present" ] && git archive --format=tar "$local_sha" -- $present | tar -xf - -C "$tree"
+    for script in factory-check.ts factory-resolve.ts; do
+      git show "$base:.factory-core/scripts/$script" >"$scratch/$script" 2>/dev/null ||
+        cp "$tree/.factory-core/scripts/$script" "$scratch/$script" 2>/dev/null || : >"$scratch/$script"
+    done
+    if [ ! -s "$scratch/factory-check.ts" ]; then
+      echo "risk-check: this push changes the factory but has no factory-check to run; run factory-core's sync." >&2
+      status=1
+    elif ! found=$(
+      cd "$tree" || exit 1
+      unset BUN_OPTIONS GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+      GIT_CEILING_DIRECTORIES=$scratch bun --no-env-file --config="$no_config" --no-install "$scratch/factory-check.ts" 2>&1
+    ); then
+      printf '%s\n' "$found" | grep -v '^warn:' >&2
+      echo "risk-check: the factory in this push fails factory-check; fix it and push again." >&2
+      status=1
+    fi
+  fi
+  rm -rf "$scratch"
+done <"$refs"
+
+[ $status -ne 0 ] && exit $status
+[ -e "$product_hook" ] || [ -L "$product_hook" ] || exit 0
+if [ ! -x "$product_hook" ]; then
+  echo "pre-push: factory/hooks/pre-push isn't executable, so the product's checks can't run; chmod +x it and push again." >&2
+  exit 1
+fi
+"$product_hook" "$@" <"$refs"

@@ -1,0 +1,17 @@
+--ignore=tests/test_code_plugins.py
+--ignore=tests/test_example_provider_plugin.py
+--ignore=tests/test_plugin_logos.py
+--ignore=tests/test_plugin_routines.py
+--ignore=tests/test_plugin_runner.py
+--ignore=tests/test_plugin_trades.py
+--ignore=tests/test_provider_plugins.py
+--ignore=tests/test_quota_excess.py
+--ignore=tests/test_quota_locks_postgres.py
+--ignore=tests/test_recurring_recent_scale.py
+--ignore=tests/test_report_plugins.py
+--ignore=tests/test_user_quotas.py
+--ignore=tests/test_viewer_currency_owners.py
+--ignore=tests/test_viewer_currency_postgres.py
+--ignore=tests/test_viewer_currency_shared_workspace.py
+--ignore=tests/test_widget_plugins.py
+--deselect=tests/test_invoice_document.py::test_a_line_taller_than_a_page_still_finishes

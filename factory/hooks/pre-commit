@@ -1,0 +1,11 @@
+#!/bin/sh
+# Checks de commit do produto. O .githooks/pre-commit do factory-core chama este arquivo depois de
+# conferir que o commit sai de um worktree (estação isolate).
+#
+# O projeto original traz checks opcionais no .pre-commit-config.yaml (ruff, cadeia de migrations, ty),
+# instalados em .git/hooks pelo prek ou pelo pre-commit. Com o core.hooksPath em .githooks o git não lê
+# mais .git/hooks, então quem roda esses checks é este arquivo. Sem nenhum dos dois instalado, passa:
+# os mesmos checks estão na estação prove.
+if command -v prek >/dev/null 2>&1; then exec prek run; fi
+if command -v pre-commit >/dev/null 2>&1; then exec pre-commit run; fi
+exit 0

@@ -31,3 +31,21 @@ backend/data/
 # Python bytecode. A .pyc from .github/ci/ was committed once.
 __pycache__/
 *.pyc
+# factory-prove evidence manifests
+.evidence/
+
+# Fork (luyzkk/securo): the factory lives in this fork, so it tracks the factory skills, the explore agent and
+# the CLAUDE.md that imports AGENTS.md. Everything else under .claude stays local, as upstream wants.
+!/.claude/
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/factory*/
+!/.claude/agents/
+/.claude/agents/*
+!/.claude/agents/explore.md
+!/CLAUDE.md
+# The fork's owner runs the frontend with bun, which writes this lockfile when it reads package-lock.json.
+# The versioned lockfile stays upstream's package-lock.json (factory/factory.yaml, decision bun-roda-o-frontend).
+bun.lock
+bun.lockb

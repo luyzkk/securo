@@ -1,0 +1,33 @@
+# This product's factory. It extends factory-core; agents read the merged view printed by
+#   bun .factory-core/scripts/factory-resolve.ts
+# Change this file only through diffs the owner approves (risk area `factory`).
+
+extends: factory-core@VERSION
+product: PRODUCT
+owner: OWNER
+as_of: TODAY
+
+# What the factory is for: the customer outcome it improves, and what it must not make worse.
+objective:
+  outcome: TODO one sentence on the result customers get
+  measure: TODO the metrics.yaml name that tells whether it improved
+  guards: [TODO metrics that must not get worse]
+
+# Where the product lives and where each piece of state is true.
+system:
+  repos: {}
+  environments: {}
+
+# Override core stations by id, add your own with `after: <id>`, drop one with `remove: true`.
+stations:
+  - id: prove
+    checks: [TODO the commands that must pass, e.g. bun test]
+
+# Decisions the owner already made, with their words, so agents don't ask again.
+decisions: []
+
+# Evidence each risk area asks for, produced by a skill (area ids from risk.yaml).
+risk_evidence: {}
+
+# Known holes; the weekly review closes them or proposes how.
+gaps: []

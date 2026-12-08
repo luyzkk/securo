@@ -1,0 +1,26 @@
+#!/bin/sh
+# Isolate (factory station): commits are made in a linked worktree (git worktree add), never in the repository's main
+# checkout, which other agents share and which a product may run from. Turn it on once per clone:
+# git config core.hooksPath .githooks
+# The product's own commit-time checks (lint-staged, a formatter) go in an executable factory/hooks/pre-commit, which
+# runs after isolate passes; it is in the factory area, so loosening it needs the owner.
+# Part of factory-core: installed by its sync script, never edited by hand in a product.
+
+git_dir=$(git rev-parse --absolute-git-dir) || exit 1
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+root=$(git rev-parse --show-toplevel)
+if [ "$git_dir" != "$common_dir" ]; then
+  product_hook=$root/factory/hooks/pre-commit
+  [ -e "$product_hook" ] || [ -L "$product_hook" ] || exit 0
+  if [ ! -x "$product_hook" ]; then
+    echo "pre-commit: factory/hooks/pre-commit isn't executable, so the product's checks can't run; chmod +x it and commit again." >&2
+    exit 1
+  fi
+  exec "$product_hook" "$@"
+fi
+
+echo "isolate: $root is this repository's main checkout; commit from your own worktree instead:" >&2
+echo "  git fetch origin && git worktree add --detach ../$(basename "$root")-<task> origin/HEAD" >&2
+echo "Carry uncommitted work there with git stash, or git diff | git -C <worktree> apply." >&2
+echo "Never bypass this hook with --no-verify." >&2
+exit 1

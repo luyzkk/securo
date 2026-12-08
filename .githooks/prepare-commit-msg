@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keeps the user's global prepare-commit-msg running (an Amp orb's adds a Co-authored-by trailer): a clone's
+# core.hooksPath .githooks replaces the global hooks directory, so this hook calls the global one itself.
+# Part of factory-core: installed by its sync script, never edited by hand in a product.
+
+global=$(git config --global --type=path --get core.hooksPath) || exit 0
+hook=$global/prepare-commit-msg
+# Never call itself, should the global hooks directory be this one.
+[ -x "$hook" ] && [ "$(cd "$global" 2>/dev/null && pwd -P)" != "$(cd "$(dirname "$0")" && pwd -P)" ] || exit 0
+exec "$hook" "$@"

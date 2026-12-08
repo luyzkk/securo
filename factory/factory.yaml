@@ -1,0 +1,306 @@
+# A fábrica deste produto. Ela estende o factory-core; os agentes leem a visão já mesclada, impressa por
+#   bun .factory-core/scripts/factory-resolve.ts
+# Este arquivo só muda por diff que o dono aprova (área de risco `factory`).
+#
+# Este repositório é um fork público (luyzkk/securo) do projeto aberto securo-finance/securo. Tudo o que está
+# escrito aqui fica visível no GitHub: nada de dado financeiro, senha ou detalhe pessoal neste arquivo.
+
+extends: factory-core@0.11.1-win.2
+product: securo
+owner: Luiz Felipe
+as_of: 2026-12-08
+
+# Para que a fábrica existe: o resultado que o dono recebe, e o que ela não pode piorar.
+# Os nomes são os de factory/metrics.yaml. Objetivo e métricas são proposta da instalação (ver gaps).
+objective:
+  outcome: >-
+    O dono acompanha as finanças pessoais dele num Securo que roda na infraestrutura dele, com os ajustes do gosto
+    dele, sem perder dado e sem ficar para trás do projeto original.
+  measure: saldos_conferem
+  guards: [backup_restauravel, atraso_do_upstream]
+
+# Onde o produto mora e onde cada estado é verdadeiro.
+system:
+  repos:
+    securo:
+      path: 'F:\Projetos\securo'
+      remote: github.com/luyzkk/securo
+      trunk: main
+      role: >-
+        este repositório: o fork do dono, onde a fábrica e os ajustes dele vivem. O remoto `origin` é o fork e o
+        remoto `upstream` é o projeto original. backend/ é a API (FastAPI, SQLAlchemy, Alembic, Celery) e frontend/
+        é a interface (React, Vite). As regras do código e o mapa de onde cada coisa fica estão no AGENTS.md, e o
+        porquê de cada regra em docs/adr/.
+      ai_memory: [luyzkk-securo]
+    upstream:
+      remote: github.com/securo-finance/securo
+      trunk: main
+      role: >-
+        o projeto original, de outra pessoa, licença AGPL-3.0. Só leitura: as novidades dele entram aqui por merge
+        (decisão upstream-entra-por-merge). Nunca push para ele, e nunca PR, issue ou comentário lá sem o dono pedir
+        (decisão upstream-so-leitura).
+  environments:
+    local:
+      what: onde todo o trabalho e toda a verificação acontecem.
+      app: >-
+        Docker Compose na raiz (`docker compose up --build`): frontend em http://localhost:3000 e backend em
+        http://localhost:8000. As portas e os volumes são um só por máquina, para a pasta principal e para todos os
+        worktrees.
+      database: >-
+        PostgreSQL do Compose, no volume `pgdata`. As migrations rodam sozinhas no serviço `migrate` a cada
+        `docker compose up`. A suíte do backend não usa esse banco: roda em SQLite em memória.
+    uso-do-dono:
+      what: >-
+        a instância em que o dono guarda as finanças reais dele. Onde ela roda e onde fica o backup ainda não foi
+        dito à fábrica (ver gaps). Até o dono dizer, trate o volume `pgdata` desta máquina como dado real.
+      rule: não é ambiente de trabalho. Atualizar, migrar, restaurar ou apagar é da estação ship, com o dono.
+
+# Estações do core sobrescritas pelo id. As que não aparecem aqui valem como estão no core.
+stations:
+  - id: intake
+    do: >-
+      Reescreva o pedido como um resultado que dá para testar. Antes de decidir qualquer coisa, leia `decisions`
+      desta fábrica, as regras do AGENTS.md e os ADRs de docs/adr/ da área que vai mudar, e consulte o ai-memory
+      (`memory_query` no projeto atual). Este repositório é um fork: antes de construir um ajuste, veja se o
+      projeto original já fez ou está fazendo a mesma coisa (`git fetch upstream`, o log da upstream/main, as
+      issues e os PRs de securo-finance/securo, só para ler). Se já existe lá, o caminho é trazer o original
+      (decisão upstream-entra-por-merge), não escrever outro. Se for decisão de produto, de gosto ou sem volta,
+      que só o dono pode tomar, faça uma pergunta com a sua recomendação; o resto, decida e diga o que assumiu. As
+      skills do plugin Anti-Vibe Coding são ferramentas desta estação, não um fluxo paralelo; as esperas por
+      aprovação que elas descrevem só valem onde esta fábrica também para (`needs: owner` e o gate de risco).
+
+  - id: isolate
+    do: >-
+      Trabalhe num worktree solto (sem branch), criado da origin/main mais recente, em .worktrees/<slug> (pasta que
+      o .gitignore do projeto já ignora): `git fetch origin` e `git worktree add --detach .worktrees/<slug>
+      origin/main`. Nunca edite a pasta principal F:\Projetos\securo nem o worktree de outra sessão. Instale o que
+      a mudança pede: `uv sync --all-extras` em backend/ e `bun install` em frontend/ (decisão
+      bun-roda-o-frontend). A pilha do Docker Compose é uma só por máquina e o volume `pgdata` pode ter o dado
+      real do dono: de um worktree, nunca rode `docker compose down -v`, `docker volume rm` nem migration contra
+      esse banco, e só suba ou derrube a pilha se o dono pedir. Ao terminar, com os commits na origin/main, de
+      fora do worktree: `git worktree remove .worktrees/<slug>`.
+
+  - id: build
+    do: >-
+      Faça a menor mudança completa, em commits pequenos, seguindo as regras do AGENTS.md (a fronteira do
+      workspace, o write gate em toda rota que escreve, dinheiro em Decimal, `app_today()`, migration numerada em
+      linha, nenhuma chamada para fora sem chave de liga e desliga, toda frase da interface traduzida em todos os
+      locales). Teste de backend para comportamento novo, escrito antes do código. Commits no padrão do projeto:
+      conventional commits em inglês. Por ser um fork, cada linha que muda num arquivo do projeto original vira
+      conflito possível no próximo merge: prefira arquivo novo, configuração e a chave de liga e desliga do ADR
+      0004 a editar o miolo de um arquivo do original, e não refatore o que o pedido não pede.
+
+  - id: prove
+    do: >-
+      Rode os checks do produto no commit que vai subir e registre evidência proporcional à mudança. Para
+      comportamento que mudou, mostre falhando antes e passando depois. O GitHub Actions do fork está desligado
+      (ver gaps), então nada roda depois do push: o que roda aqui é a única prova.
+    checks:
+      - uv run --project backend python -X utf8 .github/ci/check_doc_paths.py
+      - bun .factory-core/scripts/factory-check.ts
+    when_relevant:
+      - >-
+        Mudança em backend/**: em backend/, `uv run ruff check .`, `uv run ty check . --python-platform linux` e
+        `uv run python -X utf8 -m pytest -n auto @../factory/pytest-windows.txt` (cerca de 12 minutos nesta
+        máquina; o CI do projeto original exige cobertura de 60% ou mais). Enquanto conserta, rode só o arquivo de
+        teste tocado; antes de integrar, a suíte inteira.
+      - >-
+        Mudança em backend/alembic/versions/** ou em backend/app/models/**: `uv run --project backend python -X
+        utf8 backend/scripts/check_migration_chain.py`.
+      - >-
+        Mudança em frontend/**: em frontend/, `bun run lint`, `bun run build` e `bun run test --testTimeout=30000`
+        (cerca de 6 minutos nesta máquina; ver no `howto` as 4 falhas conhecidas).
+      - >-
+        Mudança em rota da API (backend/app/api/**): em backend/, `uv run python -X utf8 -m pytest
+        tests/api_contract -n auto`.
+    not_proof_of:
+      - >-
+        Os 16 arquivos de teste e o teste avulso de factory/pytest-windows.txt, que só rodam em Unix (plugins,
+        cotas e moeda do leitor, entre outros). No Windows eles ficam de fora; mudança nessas áreas só é provada
+        num Linux (o Actions do fork, se o dono ligar, ou o Docker).
+      - >-
+        Os testes que só rodam com PostgreSQL de verdade (tests/*_postgres.py): sem `POSTGRES_TEST_URL` eles são
+        pulados aqui, e no CI do projeto original são obrigatórios. Entre eles está o que confere as migrations
+        contra os modelos.
+      - Migration aplicada num banco com dado. A suíte monta o schema direto dos modelos, em SQLite em memória.
+      - A pilha do Docker de pé (build das imagens, nginx, Celery, Redis). Nenhum check daqui sobe o Compose.
+      - O dado real do dono. Nada aqui lê nem confere a instância de uso dele.
+      - O que o usuário vê. Teste verde não substitui abrir a tela.
+    howto: >-
+      Da raiz do worktree, com tudo commitado. O backend pede Python 3.14, que o `uv` baixa sozinho. Três cuidados
+      do Windows, medidos na instalação: não existe `python3`, use `uv run python`; os scripts de .github/ci e de
+      backend/scripts leem arquivo sem dizer a codificação e quebram em cp1252, por isso o `-X utf8`; e o `ty` sem
+      `--python-platform linux` acusa 21 erros em plugin_runner/ e em dois testes, por APIs que só existem no
+      Linux (`resource`, `os.setuid`, `signal.SIGKILL`), onde o produto de fato roda. Pelo mesmo motivo a suíte usa
+      factory/pytest-windows.txt, um argumento do pytest por linha e sem comentário: 16 arquivos que importam o
+      módulo `resource` e nem são coletados no Windows, e um teste que usa `signal.SIGALRM` (lista medida em
+      2026-12-08 na upstream/main ff2aabb2; sem ela a suíte dá 16 erros e 1 falha que não são da mudança). Teste
+      novo que só roda em Unix entra nessa lista, por diff que o dono aprova. No frontend, o `bun install` lê o package-lock.json e
+      grava um bun.lock local, que o .gitignore do fork ignora; nunca force um bun.lock para dentro do Git. A suíte
+      do frontend precisa do `--testTimeout=30000`: com os 5 segundos padrão, cerca de 20 testes estouram o tempo
+      nesta máquina sem estar quebrados. Mesmo assim sobram 4 falhas que não são da mudança, porque o Windows do
+      dono está em pt-BR e esses testes esperam data e número em inglês: 3 em
+      src/components/agents/proposal-card.test.tsx ("sends only the new amount when a budget is updated",
+      "localizes and formats the proposed account changes", "updates only the proposed account fields on Apply")
+      e 1 em src/lib/relative-time.test.ts ("falls back to a calendar date past a week"). Qualquer outra falha é
+      de verdade. Rodar a suíte do frontend junto com a do backend multiplica os estouros de tempo: uma por vez.
+
+  - id: review
+    do: >-
+      Para mudança não trivial de código ou de comportamento, a revisão roda num subagente NOVO do Claude Code, e
+      não numa thread do Amp: ferramenta Agent com `subagent_type: general-purpose`, `model` igual ao do `reviewer`
+      desta estação (sonnet) e `effort` igual ao desta estação. Subagente novo quer dizer contexto limpo: nunca um
+      fork e nunca esta conversa. Entregue a ele só a intenção da mudança em duas ou três frases, o `git diff
+      origin/main..HEAD`, o manifesto de evidência, o AGENTS.md e os IDs do repositório, da base e do commit
+      revisado; nunca o seu raciocínio. Ele lê o repositório no worktree, não edita, não commita e não cria outros
+      agentes, e responde uma linha por achado, no formato `[blocking|should-fix|nit] caminho:linha - o defeito.
+      Cenário: entradas ou estado concretos -> o resultado errado.`, ou a linha única `NOTHING FOUND`. Corrija o
+      que ele achar, rode os checks de novo e chame OUTRO subagente novo a cada rodada, até não sobrar achado
+      blocking ou até `max_rounds`. Nunca aumente o teto por conta própria e nunca troque a revisão por uma
+      auto-revisão nesta conversa; se o subagente não puder rodar, registre a revisão como bloqueada e pergunte ao
+      dono antes do gate de risco. Onde as skills factory e factory-review dizem "thread do Amp" ou "nunca use
+      subagente", vale este texto; o resto do procedimento da factory-review vale como está.
+    max_rounds: 3
+    reviewer: anthropic claude-sonnet-5-5
+    effort: high
+
+  - id: risk-review
+    do: >-
+      Rode `bun .factory-core/scripts/risk-check.ts origin/main HEAD`. Para cada área que ele apontar, produza a
+      evidência que a área pede em factory/risk.yaml e explique ao dono, em português e em palavras simples, o que
+      muda, o que pode dar errado e como se desfaz. Espere o OK dele para aquele diff e só então ponha o trailer
+      `Risk-approved: <áreas> (<owner>)` no último commit. Mudança que mexe em dinheiro, em dado do dono, em
+      segurança ou no que sai da máquina para a internet vai ao dono mesmo quando nenhuma área casa. O fork é
+      público: antes de qualquer push, confira que o diff não leva dado financeiro real, extrato, backup nem
+      segredo.
+
+  - id: integrate
+    do: >-
+      Push direto na main do fork, sem PR e sem publicar branch: `git fetch origin`, `git rebase origin/main`, rode
+      de novo os checks do prove no commit rebaseado e `git push origin HEAD:main`. O destino é sempre `origin`
+      (luyzkk/securo): nunca `git push upstream`, e nunca `gh pr create` sem `--repo luyzkk/securo`, porque num
+      fork o `gh` abre o PR no projeto original por padrão. Nunca force push e nunca `--no-verify`; se o gate de
+      risco recusar, volte à estação risk-review. Trazer as novidades do projeto original é a exceção ao rebase:
+      vale o `howto` desta estação. Integrar não publica nada: nenhuma hospedagem lê este fork.
+    howto: >-
+      Atualizar do projeto original: num worktree da origin/main, `git fetch upstream` e `git merge upstream/main`
+      (merge, não rebase, para a main do fork não reescrever história). Resolva os conflitos a favor do original,
+      fora os arquivos da fábrica e o bloco do fork no .gitignore; rode a suíte inteira do backend e os três
+      checks do frontend. O gate de risco vai apontar quase todas as áreas: leve ao dono o resumo do que entra
+      (as notas das versões entre a antiga e a nova, as migrations novas e o que muda em login, dinheiro e
+      chamadas para fora) e espere o OK dele antes do trailer.
+    stop_when: seus commits estão na origin/main e os checks do prove passaram no commit que subiu
+    report: >-
+      integrado na main do fork (luyzkk/securo); nada foi publicado, e a instância de uso do dono só muda quando ele
+      atualizar (estação ship)
+
+  - id: ship
+    needs: owner
+    do: >-
+      Pôr a main nova na instância que o dono usa é decisão dele: reconstruir a pilha (`docker compose up --build`)
+      roda as migrations no banco com o dado real, e migration não se desfaz voltando o código. Antes de propor,
+      diga quais migrations entram e confirme com o dono que existe um backup recente (docs/backups/). Nunca
+      atualize, migre, restaure ou apague essa instância por conta própria.
+
+  - id: monitor
+    do: >-
+      Leia os sinais de factory/metrics.yaml e diga o que piorou. `atraso_do_upstream` dá para medir na hora (`git
+      fetch upstream` e `git rev-list --count origin/main..upstream/main`); os outros estão como "not measured
+      yet": diga isso e não invente número.
+
+  - id: report
+    do: >-
+      Diga ao dono primeiro o resultado, depois como foi verificado e o que não foi, em português e em palavras
+      simples, para quem não viu o trabalho, com a saída dos testes que prova. Diga sempre se a mudança já está na
+      instância que ele usa ou só na main do fork.
+
+# Decisões que já foram tomadas, para os agentes não perguntarem de novo. `by: dono` são palavras dele;
+# `by: instalacao` são escolhas de quem instalou a fábrica, que o dono ainda pode trocar (ver gaps).
+decisions:
+  - id: factory-manda-no-fluxo
+    date: 2026-11-25
+    by: dono
+    text: >-
+      Num repositório com factory/factory.yaml, quem manda no fluxo é a fábrica: toda mudança começa pela skill
+      `factory`, e as paradas são as dela (`needs: owner` e o gate de risco). Fora disso, siga até o fim sem pedir
+      aprovação.
+  - id: fork-na-conta-luyzkk
+    date: 2026-12-08
+    by: dono
+    text: >-
+      A fábrica e os ajustes do dono ficam num fork público na conta dele, github.com/luyzkk/securo. A conta dele
+      não tem permissão de push no projeto original.
+  - id: uso-pessoal-com-ajustes
+    date: 2026-12-08
+    by: dono
+    text: >-
+      O Securo é o controle financeiro pessoal do dono, rodando na máquina ou no servidor dele, com mudanças para o
+      gosto dele. Não é um produto para terceiros nem uma frente de contribuição para o projeto original.
+  - id: push-direto-na-main-do-fork
+    date: 2026-12-08
+    by: instalacao
+    text: >-
+      Só o dono trabalha no fork, então a mudança entra por push direto na main, como no CDA-GERAL, com o gate de
+      risco no pre-push. Se entrar outra pessoa, passa a ser PR.
+  - id: upstream-so-leitura
+    date: 2026-12-08
+    by: instalacao
+    text: >-
+      O projeto original (remoto `upstream`) é só para ler e para trazer novidades. Nenhum agente faz push, abre
+      PR, abre issue ou comenta lá sem o dono pedir com todas as letras; os arquivos da fábrica nunca vão para lá.
+  - id: upstream-entra-por-merge
+    date: 2026-12-08
+    by: instalacao
+    text: >-
+      As novidades do projeto original entram na main do fork por merge da upstream/main, num worktree, com a
+      suíte inteira e o OK do dono ao resumo do que entra (`howto` da estação integrate).
+  - id: bun-roda-o-frontend
+    date: 2026-12-08
+    by: instalacao
+    text: >-
+      A regra do dono é `bun` em vez de `npm`. O projeto original usa npm e versiona o frontend/package-lock.json.
+      Aqui o `bun` instala (`bun install`, que lê esse lockfile) e roda os scripts; o lockfile versionado continua
+      sendo o do original, e o bun.lock que o bun grava fica fora do Git (ignorado no .gitignore do fork). Trocar ou adicionar dependência do frontend
+      mexe no package-lock.json e é área de risco `dependencias`.
+  - id: review-como-subagente
+    date: 2026-12-08
+    by: instalacao
+    text: >-
+      A revisão roda num subagente novo do Claude Code (sonnet), como nas outras fábricas do dono, e não numa
+      thread do Amp.
+
+# Evidência que cada área de risco pede, quando há uma skill que a produz (ids de risk.yaml).
+risk_evidence: {}
+
+# Buracos conhecidos. A revisão semanal fecha ou propõe como fechar.
+gaps:
+  - >-
+    Objetivo e métricas (factory/metrics.yaml) são proposta da instalação: o dono ainda não confirmou.
+  - >-
+    A fábrica não sabe onde roda a instância que o dono usa de verdade nem onde fica o backup dela (ambiente
+    uso-do-dono). Até saber, todo volume `pgdata` desta máquina é tratado como dado real.
+  - >-
+    O GitHub Actions vem desligado num fork. Nada roda depois do push, e a estação prove é a única prova. Se o dono
+    ligar, os workflows de manutenção do projeto original (stale-queue, downloads-badge, fast-lane,
+    approve-fork-runs, label-guard, pr-labels, prepare-release, release) passam a rodar no fork também: só o
+    ci.yml interessa aqui.
+  - >-
+    Nesta máquina (Windows em pt-BR) as duas suítes não fecham inteiras: 16 arquivos e 1 teste do backend só rodam
+    em Unix (factory/pytest-windows.txt), e 4 testes do frontend esperam data e número em inglês (`howto` da
+    estação prove). Fechar isso pede rodar as suítes num Linux: o Actions do fork ou um contêiner.
+  - >-
+    Os testes tests/*_postgres.py do backend não rodam localmente sem `POSTGRES_TEST_URL`. Falta um jeito
+    combinado de subir um PostgreSQL de teste que não seja o `pgdata` do dono.
+  - >-
+    O projeto original traz checks opcionais de commit no .pre-commit-config.yaml (ruff, cadeia de migrations, ty).
+    Com `core.hooksPath` em .githooks o git não lê .git/hooks, onde o prek ou o pre-commit se instalam: por isso o
+    factory/hooks/pre-commit chama um dos dois quando estiver instalado.
+  - >-
+    As decisões `by: instalacao` (push direto, upstream só leitura, upstream por merge, bun no frontend) esperam a
+    confirmação do dono.
+  - >-
+    O nome do projeto no ai-memory (`luyzkk-securo`) não foi conferido: a pasta mudou de remoto na instalação.
+  - >-
+    A skill factory-ui-evidence ainda não foi testada no Windows.
+  - >-
+    A revisão semanal da fábrica não está agendada, e os modelos das estações estão no padrão do factory-core.

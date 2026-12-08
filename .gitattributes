@@ -1,0 +1,14 @@
+# factory-core:start (written by factory-core's sync)
+/.factory-core/** text eol=lf
+/.githooks/** text eol=lf
+/.agents/skills/factory*/** text eol=lf
+/.claude/skills/factory*/** text eol=lf
+/.claude/agents/explore.md text eol=lf
+/factory/** text eol=lf
+# factory-core:end
+
+# Fork: this clone lives on Windows with core.autocrlf on, and upstream has no .gitattributes. Shell scripts and the
+# files the images run must stay LF, or /bin/sh in the containers fails on them
+# (frontend/src/lib/nginx-upload-limit.test.ts guards one of them).
+*.sh text eol=lf
+/frontend/docker-entrypoint.d/** text eol=lf

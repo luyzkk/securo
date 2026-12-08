@@ -1,0 +1,25 @@
+# What needs the owner's eyes before it reaches the trunk (main or master). Enforced by .githooks/pre-push, which runs
+# .factory-core/scripts/risk-check.ts on every push to the trunk: a change that matches an area is refused unless a commit
+# in the push carries `Risk-approved: <area>, ... (<owner>)`, added only after the owner said OK to that diff.
+#
+# match: a list of rules; an area is touched when any rule matches. A rule matches a changed file whose path fits one
+# of `paths` (globs) and, when `lines` is given, that has a changed line matching that regex (`side`: added, removed
+# or both; `until`: stop at the first line matching it; `status`: A, M or D files only).
+
+version: 2
+owner: OWNER
+
+areas:
+  - id: secrets
+    match:
+      - paths: ["**"]
+        # private keys; OpenAI, OpenRouter and Anthropic (sk-); Stripe; AWS access key ids; GitHub; Slack; Google
+        lines: "-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-(proj-|or-v1-)?[A-Za-z0-9_-]{24,}|\\b[rs]k_live_[A-Za-z0-9]{20,}|\\b(AKIA|ASIA)[0-9A-Z]{16}\\b|\\bgh[pousr]_[A-Za-z0-9]{36,}|\\bgithub_pat_[A-Za-z0-9_]{22,}|\\bxox[abposr]-[A-Za-z0-9-]{10,}|\\bAIza[0-9A-Za-z_-]{35}"
+    why: Private keys and API tokens never go into Git, not even in a commit a later one undoes.
+    evidence: the file and line (never the value), and how the secret gets out of the history
+
+  - id: factory
+    match:
+      - paths: [factory/**, .factory-core/**, .githooks/**, .agents/skills/factory*/**, .claude/skills/factory*/**, .claude/agents/explore.md]
+    why: The factory, its risk areas and this gate change only through diffs the owner approves.
+    evidence: the diff and what it lets through or stops that it didn't before

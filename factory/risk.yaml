@@ -1,0 +1,213 @@
+# O que precisa dos olhos do dono antes de chegar à main do fork. O .githooks/pre-push roda
+# .factory-core/scripts/risk-check.ts em todo push para a main: mudança que casa com uma área é recusada, a não ser
+# que um commit do push traga `Risk-approved: <área>, ... (<owner>)`, posto só depois do OK do dono àquele diff.
+#
+# match: lista de regras; a área é tocada quando qualquer regra casa. Uma regra casa com um arquivo alterado cujo
+# caminho bate com um dos `paths` (globs) e, quando há `lines`, que tem uma linha alterada batendo com a regex
+# (`side`: added, removed ou both; `until`: para na primeira linha que bater; `status`: só arquivos A, M ou D).
+#
+# Este fork é público. As áreas `secrets` e `dado-real` existem para que nada do dono vá parar no GitHub.
+# Um merge do projeto original (upstream/main) toca quase todas as áreas de uma vez: é esperado, e o OK do dono
+# nesse caso é ao resumo do que entra (factory.yaml, `howto` da estação integrate).
+
+version: 2
+owner: Luiz Felipe
+
+areas:
+  - id: secrets
+    match:
+      - paths: ["**"]
+        # chaves privadas; OpenAI, OpenRouter e Anthropic (sk-); Stripe; AWS; GitHub; Slack; Google
+        lines: "-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-(proj-|or-v1-)?[A-Za-z0-9_-]{24,}|\\b[rs]k_live_[A-Za-z0-9]{20,}|\\b(AKIA|ASIA)[0-9A-Z]{16}\\b|\\bgh[pousr]_[A-Za-z0-9]{36,}|\\bgithub_pat_[A-Za-z0-9_]{22,}|\\bxox[abposr]-[A-Za-z0-9-]{10,}|\\bAIza[0-9A-Za-z_-]{35}"
+      - paths: ["**"]
+        # segredos sem prefixo próprio: JWT, URL do Postgres com senha e host que não é local nem o serviço `db` do
+        # Compose, e a chave do Resend. Senha que começa por < ou $ é marcador de exemplo e não conta.
+        lines: "eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{10,}|postgres(ql)?(\\+[a-z0-9]+)?://[^\\s:/@\"'`]+:(?![<$])[^\\s@\"'`]+@(?!(?:127\\.0\\.0\\.1|localhost|db|postgres|\\[::1\\])(?:[:/?\"'\\s]|$))|\\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{16,}"
+        side: added
+      - paths: ["**"]
+        # atribuição de um valor de verdade às variáveis que guardam segredo neste produto (lista do .env.example).
+        # Valor vazio, marcador (<...>, ${...}, your-..., change..., example) e nome de arquivo não contam.
+        lines: "\\b(SECRET_KEY|POSTGRES_PASSWORD|PLUGGY_CLIENT_SECRET|PLUGGY_WEBHOOK_SECRET(_PREVIOUS)?|OIDC_CLIENT_SECRET|OPERATOR_TOKEN|AGENTS_MCP_JWT_SECRET|PLUGINS_RUNNER_TOKEN|PLUGINS_EGRESS_SECRET|RESEND_API_KEY|SMTP_PASSWORD|STORAGE_S3_SECRET_KEY|STORAGE_S3_SESSION_TOKEN)[\"']?\\s*[=:]\\s*[\"']?(?!<|\\$|your|change|example|test|dummy|secret\\b|password\\b|postgres\\b|securo\\b)[A-Za-z0-9_+/=.-]{16,}"
+        side: added
+    why: >-
+      Chave privada, token de API e senha de banco nunca entram no Git, nem num commit que outro depois desfaz. Neste
+      fork o risco é maior: o repositório é público, e as credenciais do Pluggy dão acesso aos bancos do dono.
+    evidence: >-
+      o arquivo e a linha (nunca o valor) e como o segredo sai do histórico; se for chave falsa de teste, de onde
+      ela vem
+
+  - id: dado-real
+    match:
+      - paths:
+          - "**/*.ofx"
+          - "**/*.qfx"
+          - "**/*.qif"
+          - "**/*.sql"
+          - "**/*.sql.gz"
+          - "**/*.dump"
+          - "**/*.bak"
+          - data/**
+          - backend/data/**
+          - secrets/**
+          - "**/.env"
+          - "**/.env.*"
+        status: [A, M]
+    why: >-
+      Extrato de banco, backup do banco, anexo de transação e arquivo .env são o dado financeiro e as senhas do dono.
+      O repositório é público: o que subir fica na internet e no histórico, mesmo apagado depois. Hoje o projeto não
+      versiona nenhum arquivo .ofx, .qif, .sql ou .dump.
+    evidence: >-
+      de onde o arquivo vem e a prova de que é dado inventado (ou o .env.example, só com nomes e marcadores); para
+      dado real, a resposta é tirar do commit, não pedir o OK
+
+  - id: factory
+    match:
+      - paths: [factory/**, .factory-core/**, .githooks/**, .agents/skills/factory*/**, .claude/skills/factory*/**, .claude/agents/explore.md, .gitattributes, .gitignore, .pre-commit-config.yaml, CLAUDE.md]
+      - paths: [AGENTS.md]
+        lines: "factory-core:(start|end)|factory-resolve|`factory`"
+      # o que roda comando na sessão do agente: hooks de sessão, permissões e servidores MCP
+      - paths: [.claude/settings.json, .claude/hooks/**, .claude/launch.json, .mcp.json, "**/.mcp.json"]
+    why: >-
+      A fábrica, as áreas de risco e este gate só mudam por diff que o dono aprova. O .gitattributes mantém os
+      arquivos da fábrica em LF no Windows (sem isso os hooks quebram); o .gitignore decide o que do agente e do dono
+      fica fora do Git, num repositório público; e o .pre-commit-config.yaml é o que o factory/hooks/pre-commit
+      chama. A configuração do agente entra porque um hook ou uma permissão nova ali roda na próxima sessão do dono.
+    evidence: >-
+      o diff e o que ele passa a deixar passar ou a barrar que antes não deixava
+
+  - id: auth
+    match:
+      - paths:
+          - backend/app/core/auth.py
+          - backend/app/core/auth_policy.py
+          - backend/app/core/webauthn.py
+          - backend/app/core/access_token_scopes.py
+          - backend/app/core/workspace_context.py
+          - backend/app/core/shared_scope.py
+          - backend/app/core/module_gate.py
+          - backend/app/core/row_security.py
+          - backend/app/core/rate_limit.py
+          - backend/app/core/fernet_keys.py
+          - backend/app/core/instance_secrets.py
+          - backend/app/api/custom_auth.py
+          - backend/app/api/oidc_auth.py
+          - backend/app/api/passkeys.py
+          - backend/app/api/two_factor.py
+          - backend/app/api/access_tokens.py
+          - backend/app/api/setup.py
+          - backend/app/api/invitations.py
+          - backend/app/services/session_service.py
+          - backend/app/services/access_token_service.py
+          - backend/app/services/workspace_service.py
+          - backend/app/services/invitation_service.py
+          - backend/tests/test_write_permission_coverage.py
+          - backend/tests/test_workspace_boundary_schema.py
+    why: >-
+      Login, sessão, 2FA, passkeys, tokens de acesso, a fronteira do workspace e o write gate (ADRs 0002, 0003 e
+      0012), mais as chaves que cifram os segredos guardados no banco. Os dois testes entram porque trazem as listas
+      de exceção: uma linha a mais ali libera uma rota ou uma tabela sem dono. É onde um erro silencioso vira
+      acesso indevido às finanças do dono.
+    evidence: >-
+      o que muda em quem consegue entrar ou ver o quê, e os testes de autorização que provam, com o caso negado
+
+  - id: dinheiro
+    match:
+      - paths:
+          - backend/app/core/money.py
+          - backend/app/core/currency.py
+          - backend/app/services/_query_filters.py
+          - backend/app/services/fx_rate_service.py
+    why: >-
+      A aritmética do dinheiro, a conversão de moeda e a definição única do que conta como receita e despesa (ADRs
+      0008, 0027 e 0031). Um erro aqui não quebra tela nenhuma: muda saldo e relatório em silêncio.
+    evidence: >-
+      o caso com números (entrada e resultado, antes e depois) e os testes que o cobrem
+
+  - id: banco
+    match:
+      - paths:
+          - backend/alembic/**
+          - backend/alembic.ini
+          - backend/app/models/**
+          - backend/app/core/database.py
+          - backend/tests/schema_drift_baseline.txt
+          - backend/scripts/check_migration_chain.py
+    why: >-
+      Schema e migrations (ADR 0010). O serviço `migrate` do Compose aplica as migrations sozinho a cada `docker
+      compose up`, no banco com o dado real do dono, e migration aplicada não volta com o código antigo. A baseline
+      de drift entra porque uma linha a mais ali esconde uma diferença entre migration e modelo.
+    evidence: >-
+      o SQL da migration e por que é aditiva, a cadeia de migrations verde, e o que o dono precisa fazer antes de
+      atualizar a instância dele (backup)
+
+  - id: saida-para-fora
+    match:
+      - paths:
+          - backend/app/providers/**
+          - backend/app/agents/providers/**
+          - backend/app/plugins/**
+          - backend/plugin_runner/**
+          - backend/mcp_server/**
+          - backend/app/core/config.py
+          - backend/app/core/feature_flags.py
+    why: >-
+      Tudo o que fala com a internet: sincronização com banco (Pluggy e outros), cotações, modelos de IA, plugins e o
+      servidor MCP, e as chaves que ligam cada um. A promessa do produto é que nenhuma chamada sai sem chave de liga
+      e desliga e que não há telemetria (ADRs 0004 e 0016). Uma chamada nova pode levar dado financeiro do dono
+      para fora da máquina.
+    evidence: >-
+      para onde a chamada vai, o que ela envia, qual chave a liga e a prova de que desligada nada sai
+
+  - id: deploy-ci
+    match:
+      - paths:
+          - .github/**
+          - docker-compose.yml
+          - docker-compose.prod.yml
+          - "**/Dockerfile"
+          - "**/Dockerfile.*"
+          - "**/.dockerignore"
+          - install.sh
+          - charts/**
+          - frontend/default.conf.template
+          - frontend/docker-entrypoint.d/**
+          - mise.toml
+          - "**/mise.toml"
+          - renovate.json
+          - backend/scripts/lock.sh
+    why: >-
+      É o que decide como a pilha sobe na máquina do dono e o que conta como verde: imagens, portas expostas,
+      volumes, o nginx na frente do backend e os workflows. Uma porta aberta a mais ou um volume trocado expõe ou
+      perde o dado.
+    evidence: >-
+      o que passa a rodar ou deixa de rodar, que porta ou volume muda, e como se volta atrás
+
+  - id: dependencias
+    match:
+      - paths:
+          - backend/pyproject.toml
+          - backend/uv.lock
+          - frontend/package.json
+          - frontend/package-lock.json
+          - frontend/.npmrc
+          - "**/bun.lock"
+          - "**/bun.lockb"
+    why: >-
+      Pacote novo ou versão trocada é código de terceiros rodando ao lado das finanças do dono. O .npmrc entra porque
+      é ele que proíbe script de instalação e impõe a espera de 7 dias para versão nova; e um bun.lock no Git
+      contraria a decisão bun-roda-o-frontend.
+    evidence: >-
+      por que o pacote é necessário, de onde vem a versão (a do projeto original ou uma escolhida aqui) e o
+      resultado da auditoria de vulnerabilidades
+
+  - id: contratos
+    match:
+      - paths:
+          - backend/tests/api_contract/baseline.json
+          - .env.example
+          - backend/.env.example
+    why: >-
+      O contrato da API (o status esperado de cada rota, como dono e como leitor) e a lista de variáveis de ambiente
+      que a instância do dono precisa ter. Mudar a baseline é declarar que uma rota passou a responder diferente.
+    evidence: >-
+      qual rota ou variável muda, se a instância do dono continua subindo com o .env que já tem, e o teste que prova

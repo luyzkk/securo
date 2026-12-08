@@ -124,3 +124,10 @@ Paths are under `frontend/src/`.
   - Plugins `plugins.tsx`, `plugin-detail.tsx` (`components/plugin-*.tsx`); agents `agents-list.tsx`, `agent-detail.tsx`, `agent-connections.tsx` (`components/agents/`, streaming `lib/agents-stream.ts`).
   - Auth `login.tsx`, `register.tsx`, `setup.tsx` (first run), `oidc-callback.tsx`.
 - **First sign-in** (ADR 0072): the conversation `components/onboarding-conversation.tsx`, then the first steps on the dashboard `components/getting-started-card.tsx` (order in `lib/getting-started.ts`). The older sidebar tour `components/onboarding-tour.tsx` (targets marked with `data-tour="..."`) still runs for accounts that confirmed their first access before the conversation existed.
+
+<!-- factory-core:start (written by factory-core's sync; change factory/ instead) -->
+## Factory
+
+Start every change here, however small, with the `factory` skill. It prints this product's factory
+(`bun .factory-core/scripts/factory-resolve.ts`), which says what counts as trivial and which stations the work walks.
+<!-- factory-core:end -->
