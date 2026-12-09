@@ -10,7 +10,7 @@ import { flagState } from '@/lib/transaction-flag'
 import { AGING_BUCKETS, displayNumber } from '@/lib/invoice-utils'
 import { sumAccountBalances, getAccountLabel } from '@/lib/account-utils'
 import { formatCurrency } from '@/lib/format'
-import { monthLastDay, shiftMonth } from '@/lib/month-utils'
+import { monthLabel, monthLastDay, shiftMonth } from '@/lib/month-utils'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { useAssistant } from '@/contexts/assistant-context'
@@ -289,6 +289,88 @@ export function MonthResultWidget({ scope }: { scope: DashboardScope }) {
               <p className="text-sm font-semibold tabular-nums text-rose-500"><span dir="ltr">-{money(expenses)}</span></p>
             </div>
           </div>
+        </div>
+      )}
+    </WidgetCard>
+  )
+}
+
+const expectedIncomeOf = (summary?: DashboardSummary) => Number(summary?.projected_income_primary ?? summary?.projected_income ?? 0)
+const expectedExpensesOf = (summary?: DashboardSummary) => Number(summary?.projected_expenses_primary ?? summary?.projected_expenses ?? 0)
+
+/**
+ * What the month is expected to leave once everything known is counted, and
+ * the two months after it: a card purchase made now is due in one of them.
+ */
+export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
+  const { t } = useTranslation()
+  const locale = useDisplayLocale()
+  const dateLocale = useDateLocale()
+  const { mask } = usePrivacyMode()
+  const ahead = [shiftMonth(scope.month, 1), shiftMonth(scope.month, 2)]
+  const { data: summary, isLoading, isError, refetch } = useSummary(scope)
+  const next = useSummary(scope, ahead[0])
+  const after = useSummary(scope, ahead[1])
+  const income = expectedIncomeOf(summary)
+  const expenses = expectedExpensesOf(summary)
+  const leftover = income - expenses
+  const money = (value: number) => mask(formatCurrency(value, scope.currency, locale))
+  const later = [next, after].map((query, index) => ({
+    month: ahead[index],
+    leftover: query.data ? expectedIncomeOf(query.data) - expectedExpensesOf(query.data) : null,
+    failed: query.isError,
+  }))
+
+  return (
+    <WidgetCard title={t('widgets.monthLeftover.title')}>
+      {isLoading ? (
+        <Skeleton className="h-24 w-full" />
+      ) : isError ? (
+        <Failed onRetry={() => void refetch()} />
+      ) : (
+        <div className="flex flex-1 flex-col justify-between gap-4">
+          <div>
+            <p className={cn('text-2xl font-bold tabular-nums', leftover < 0 ? 'text-rose-500' : 'text-foreground')}>
+              <span dir="ltr">{money(leftover)}</span>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {income <= 0
+                ? t('widgets.monthLeftover.noIncome')
+                : leftover < 0
+                  ? t('widgets.monthLeftover.short')
+                  : t('widgets.monthLeftover.left')}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground">{t('widgets.monthLeftover.income')}</p>
+              <p className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"><span dir="ltr">+{money(income)}</span></p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t('widgets.monthLeftover.expenses')}</p>
+              <p className="text-sm font-semibold tabular-nums text-rose-500"><span dir="ltr">-{money(expenses)}</span></p>
+            </div>
+          </div>
+          <ul className="divide-y divide-border border-t border-border" aria-label={t('widgets.monthLeftover.next')}>
+            {later.map((row) => (
+              <li key={row.month} className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                <Link to={`/?month=${row.month}`} className="min-w-0 truncate text-sm capitalize text-primary hover:underline">
+                  {monthLabel(row.month, dateLocale)}
+                </Link>
+                {row.leftover === null ? (
+                  row.failed ? (
+                    <span className="text-xs text-muted-foreground">{t('widgets.monthLeftover.unavailable')}</span>
+                  ) : (
+                    <Skeleton className="h-4 w-20" />
+                  )
+                ) : (
+                  <span dir="ltr" className={cn('text-sm font-semibold tabular-nums', row.leftover < 0 ? 'text-rose-500' : 'text-foreground')}>
+                    {money(row.leftover)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </WidgetCard>

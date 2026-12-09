@@ -11,6 +11,14 @@ Each file here records one decision about how Securo is built: what we chose, wh
 - Cited paths are checked in CI (`.github/ci/check_doc_paths.py`): a renamed file fails the build until the ADR names its new place.
 - ADRs 0001 to 0018 were written after the fact, from decisions already in the code. Their date is when the decision landed; the pull request that brought it is listed as its origin.
 
+## Decisions of this fork
+
+This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9001, so they never collide with the original project's sequence, and are listed here instead of in the index below.
+
+| ADR | Decision |
+| --- | --- |
+| [9001](9001-month-leftover-and-its-alert.md) | A month's leftover is the dashboard's expected income minus its expected spending, with an alert when it is short |
+
 ## Index
 
 | ADR | Decision |

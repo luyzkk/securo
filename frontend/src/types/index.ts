@@ -3098,6 +3098,7 @@ export type AppNotificationKind =
   | 'quota_excess'
   | 'account_closing'
   | 'agent_routine'
+  | 'month_overspent'
   | 'recurring_detected'
 
 export type QuotaCounter =
@@ -3186,6 +3187,7 @@ export type AppNotification = {
       kind: 'recurring_detected'
       data: { count: number; recurring_ids: string[]; trigger: 'sync' | 'first_sync' | 'import'; assistant: boolean }
     }
+  | { kind: 'month_overspent'; data: { month: string; income: string; expenses: string; short: string; currency: string } }
 )
 
 export interface AppNotificationList {

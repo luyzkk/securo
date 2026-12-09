@@ -5080,6 +5080,17 @@
       "hint": "Příjmy minus výdaje tento měsíc ve srovnání s minulým.",
       "previous": "{{amount}} minulý měsíc"
     },
+    "monthLeftover": {
+      "title": "Zůstatek měsíce",
+      "hint": "Kolik má zbýt v tomto měsíci a ve dvou následujících: očekávané příjmy minus očekávané výdaje.",
+      "left": "zbývá po všem, co se v tomto měsíci očekává",
+      "short": "očekávané výdaje převyšují očekávané příjmy",
+      "noIncome": "V tomto měsíci se zatím neočekává žádný příjem. Přidejte svou výplatu jako opakovanou položku.",
+      "income": "Očekávané příjmy",
+      "expenses": "Očekávané výdaje",
+      "next": "Následující měsíce",
+      "unavailable": "Nenačteno"
+    },
     "upcoming": {
       "title": "Nadcházející",
       "hint": "Opakované transakce splatné v příštích 30 dnech.",
@@ -5419,6 +5430,10 @@
         "label": "Rozpoznané opakované položky",
         "hint": "Z opakujících se vzorů ve vašich transakcích byly vytvořeny opakované položky."
       },
+      "month_overspent": {
+        "label": "Měsíc v minusu",
+        "hint": "V některém měsíci se očekávají vyšší výdaje než příjmy."
+      },
       "agent_routine": {
         "label": "Rutiny",
         "hint": "Rutina agenta něco oznámila."
@@ -5445,6 +5460,10 @@
       "neutral_many": "Našli jsme ve vašich transakcích vzory a vytvořili {{count}} opakované položky.",
       "neutral_other": "Našli jsme ve vašich transakcích vzory a vytvořili {{count}} opakovaných položek.",
       "detail": "Pokud některá z nich ve skutečnosti opakovaná není, můžete ji smazat."
+    },
+    "monthOverspent": {
+      "title": "{{month}}: chybí {{amount}}",
+      "detail": "Očekávané výdaje {{expenses}}, očekávané příjmy {{income}}."
     },
     "routine": {
       "detail": "Rutina: {{name}}"

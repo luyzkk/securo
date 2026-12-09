@@ -4874,6 +4874,17 @@
       "hint": "Inkomsten min uitgaven deze maand, vergeleken met vorige maand.",
       "previous": "{{amount}} vorige maand"
     },
+    "monthLeftover": {
+      "title": "Over van de maand",
+      "hint": "Wat deze maand en de twee volgende naar verwachting overlaten: verwachte inkomsten min verwachte uitgaven.",
+      "left": "over na alles wat deze maand wordt verwacht",
+      "short": "de verwachte uitgaven zijn hoger dan de verwachte inkomsten",
+      "noIncome": "Voor deze maand worden nog geen inkomsten verwacht. Voeg je salaris toe als terugkerende post.",
+      "income": "Verwachte inkomsten",
+      "expenses": "Verwachte uitgaven",
+      "next": "Volgende maanden",
+      "unavailable": "Niet geladen"
+    },
     "upcoming": {
       "title": "Binnenkort",
       "hint": "Terugkerende transacties in de komende 30 dagen.",
@@ -5209,6 +5220,10 @@
         "label": "Gedetecteerde terugkerende posten",
         "hint": "Er zijn terugkerende posten gemaakt op basis van patronen in je transacties."
       },
+      "month_overspent": {
+        "label": "Maand in het rood",
+        "hint": "Een maand geeft naar verwachting meer uit dan er binnenkomt."
+      },
       "agent_routine": {
         "label": "Routines",
         "hint": "De routine van een agent meldde iets."
@@ -5231,6 +5246,10 @@
       "neutral_one": "We vonden patronen in je transacties en maakten {{count}} terugkerende post aan.",
       "neutral_other": "We vonden patronen in je transacties en maakten {{count}} terugkerende posten aan.",
       "detail": "Is er een niet echt terugkerend, dan kun je die verwijderen."
+    },
+    "monthOverspent": {
+      "title": "{{month}} komt {{amount}} tekort",
+      "detail": "Verwachte uitgaven {{expenses}}, verwachte inkomsten {{income}}."
     },
     "routine": {
       "detail": "Routine: {{name}}"

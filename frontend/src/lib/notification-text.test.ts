@@ -41,6 +41,45 @@ it("tells a routine's report in the agent's words and opens it in the agent's ro
   expect(notificationTarget(item)).toBe('/agents/a1?tab=routines&run=run1')
 })
 
+describe('a month expected to end short', () => {
+  const bundles = i18next.createInstance()
+
+  beforeAll(async () => {
+    await bundles.init({
+      lng: 'en',
+      resources: { en: { translation: en }, 'pt-BR': { translation: ptBR } },
+      interpolation: { escapeValue: false },
+    })
+  })
+
+  const item = {
+    id: 'n',
+    notified_at: '2026-12-09T10:00:00Z',
+    read_at: null,
+    resolved_at: null,
+    kind: 'month_overspent',
+    data: { month: '2027-01-01', income: '3200.00', expenses: '3475.25', short: '275.25', currency: 'BRL' },
+  } as AppNotification
+
+  it.each([
+    ['en', 'January is R$275.25 short Expected spending R$3475.25, expected income R$3200.00.'],
+    ['pt-BR', 'January está R$275.25 no negativo Gastos previstos R$3475.25, receitas previstas R$3200.00.'],
+  ])('says by how much and why in %s', (lng, expected) => {
+    const t = bundles.getFixedT(lng) as unknown as TFunction
+    const { title, detail } = describeNotification(item, {
+      t,
+      date: (iso) => iso,
+      money: (amount) => `R$${amount}`,
+      month: () => 'January',
+    })
+    expect(`${title} ${detail}`).toBe(expected)
+  })
+
+  it('opens the dashboard on that month', () => {
+    expect(notificationTarget(item)).toBe('/?month=2027-01')
+  })
+})
+
 describe('detected recurring records (ADR 0077)', () => {
   const bundles = i18next.createInstance()
 

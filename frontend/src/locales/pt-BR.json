@@ -4887,6 +4887,17 @@
       "hint": "Receitas menos gastos neste mês, comparado ao mês passado.",
       "previous": "{{amount}} no mês passado"
     },
+    "monthLeftover": {
+      "title": "Sobra do mês",
+      "hint": "O que este mês e os dois seguintes devem deixar: receitas previstas menos gastos previstos.",
+      "left": "sobra depois de tudo o que está previsto no mês",
+      "short": "os gastos previstos passam das receitas previstas",
+      "noIncome": "Nenhuma receita prevista neste mês ainda. Cadastre seu salário como recorrente.",
+      "income": "Receitas previstas",
+      "expenses": "Gastos previstos",
+      "next": "Meses seguintes",
+      "unavailable": "Não carregou"
+    },
     "upcoming": {
       "title": "Próximas",
       "hint": "Transações recorrentes que vencem nos próximos 30 dias.",
@@ -5222,6 +5233,10 @@
         "label": "Recorrências detectadas",
         "hint": "Recorrências foram criadas a partir de padrões nas suas transações."
       },
+      "month_overspent": {
+        "label": "Mês no negativo",
+        "hint": "Um mês deve gastar mais do que entra."
+      },
       "agent_routine": {
         "label": "Rotinas",
         "hint": "A rotina de um agente relatou algo."
@@ -5246,6 +5261,10 @@
       "neutral_many": "Encontramos padrões nas suas transações e criamos {{count}} recorrências.",
       "neutral_other": "Encontramos padrões nas suas transações e criamos {{count}} recorrências.",
       "detail": "Se alguma delas não for recorrente de verdade, é só excluir."
+    },
+    "monthOverspent": {
+      "title": "{{month}} está {{amount}} no negativo",
+      "detail": "Gastos previstos {{expenses}}, receitas previstas {{income}}."
     },
     "routine": {
       "detail": "Rotina: {{name}}"

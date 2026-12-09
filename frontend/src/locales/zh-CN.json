@@ -4872,6 +4872,17 @@
       "hint": "本月收入减去支出，并与上月对比。",
       "previous": "上月 {{amount}}"
     },
+    "monthLeftover": {
+      "title": "本月结余",
+      "hint": "本月和接下来两个月预计剩余的金额：预计收入减去预计支出。",
+      "left": "扣除本月所有预计项目后的结余",
+      "short": "预计支出超过预计收入",
+      "noIncome": "本月尚无预计收入。请将工资添加为周期性记录。",
+      "income": "预计收入",
+      "expenses": "预计支出",
+      "next": "后续月份",
+      "unavailable": "无法加载"
+    },
     "upcoming": {
       "title": "即将到期",
       "hint": "未来 30 天内到期的周期性交易。",
@@ -5207,6 +5218,10 @@
         "label": "已识别的周期项目",
         "hint": "根据您交易中的规律创建了周期项目。"
       },
+      "month_overspent": {
+        "label": "入不敷出的月份",
+        "hint": "某个月的预计支出超过收入。"
+      },
       "agent_routine": {
         "label": "例行任务",
         "hint": "智能体的例行任务报告了一些内容。"
@@ -5229,6 +5244,10 @@
       "neutral_one": "我们在您的交易中发现了规律，并创建了 {{count}} 个周期项目。",
       "neutral_other": "我们在您的交易中发现了规律，并创建了 {{count}} 个周期项目。",
       "detail": "如果其中有不是真正周期性的项目，您可以将其删除。"
+    },
+    "monthOverspent": {
+      "title": "{{month}}缺口 {{amount}}",
+      "detail": "预计支出 {{expenses}}，预计收入 {{income}}。"
     },
     "routine": {
       "detail": "例行任务：{{name}}"

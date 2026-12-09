@@ -4887,6 +4887,17 @@
       "hint": "Entrate meno spese di questo mese, rispetto al mese scorso.",
       "previous": "{{amount}} il mese scorso"
     },
+    "monthLeftover": {
+      "title": "Avanzo del mese",
+      "hint": "Quanto dovrebbero lasciare questo mese e i due successivi: entrate previste meno spese previste.",
+      "left": "resta dopo tutto ciò che è previsto nel mese",
+      "short": "le spese previste superano le entrate previste",
+      "noIncome": "Nessuna entrata prevista in questo mese per ora. Aggiungi il tuo stipendio come ricorrente.",
+      "income": "Entrate previste",
+      "expenses": "Spese previste",
+      "next": "Mesi successivi",
+      "unavailable": "Non caricato"
+    },
     "upcoming": {
       "title": "In arrivo",
       "hint": "Transazioni ricorrenti in scadenza nei prossimi 30 giorni.",
@@ -5222,6 +5233,10 @@
         "label": "Ricorrenze rilevate",
         "hint": "Sono state create ricorrenze a partire da schemi nelle tue transazioni."
       },
+      "month_overspent": {
+        "label": "Mese in rosso",
+        "hint": "Un mese dovrebbe spendere più di quanto entra."
+      },
       "agent_routine": {
         "label": "Routine",
         "hint": "La routine di un agente ha riportato qualcosa."
@@ -5246,6 +5261,10 @@
       "neutral_many": "Abbiamo trovato schemi nelle tue transazioni e creato {{count}} ricorrenze.",
       "neutral_other": "Abbiamo trovato schemi nelle tue transazioni e creato {{count}} ricorrenze.",
       "detail": "Se qualcuna non è davvero ricorrente, puoi eliminarla."
+    },
+    "monthOverspent": {
+      "title": "{{month}}: mancano {{amount}}",
+      "detail": "Spese previste {{expenses}}, entrate previste {{income}}."
     },
     "routine": {
       "detail": "Routine: {{name}}"

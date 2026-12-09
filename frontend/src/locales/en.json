@@ -4872,6 +4872,17 @@
       "hint": "Income minus spending this month, compared with last month.",
       "previous": "{{amount}} last month"
     },
+    "monthLeftover": {
+      "title": "Month leftover",
+      "hint": "What this month and the next two are expected to leave: expected income minus expected spending.",
+      "left": "left after everything expected this month",
+      "short": "expected spending is above expected income",
+      "noIncome": "No income expected in this month yet. Add your pay as a recurring entry.",
+      "income": "Expected income",
+      "expenses": "Expected spending",
+      "next": "Following months",
+      "unavailable": "Couldn't load"
+    },
     "upcoming": {
       "title": "Upcoming",
       "hint": "Recurring transactions due in the next 30 days.",
@@ -5207,6 +5218,10 @@
         "label": "Detected recurring",
         "hint": "Recurring items were created from patterns in your transactions."
       },
+      "month_overspent": {
+        "label": "Month in the red",
+        "hint": "A month is expected to spend more than comes in."
+      },
       "agent_routine": {
         "label": "Routines",
         "hint": "An agent's routine reported something."
@@ -5229,6 +5244,10 @@
       "neutral_one": "We found patterns in your transactions and created 1 recurring item.",
       "neutral_other": "We found patterns in your transactions and created {{count}} recurring items.",
       "detail": "If any of them isn't really recurring, you can delete it."
+    },
+    "monthOverspent": {
+      "title": "{{month}} is {{amount}} short",
+      "detail": "Expected spending {{expenses}}, expected income {{income}}."
     },
     "routine": {
       "detail": "Routine: {{name}}"

@@ -60,6 +60,7 @@ QUOTA_EXCESS: NotificationKind = "quota_excess"
 ACCOUNT_CLOSING: NotificationKind = "account_closing"
 AGENT_ROUTINE: NotificationKind = "agent_routine"
 RECURRING_DETECTED: NotificationKind = "recurring_detected"
+MONTH_OVERSPENT: NotificationKind = "month_overspent"
 
 #: Kinds that only inform: told once, where it happens, and done once read.
 _EVENTS: tuple[NotificationKind, ...] = (
@@ -102,6 +103,8 @@ _KINDS: dict[NotificationKind, _Kind] = {
     # Recurring records created from patterns in new transactions (ADR 0077):
     # whoever can delete one that isn't really recurring.
     RECURRING_DETECTED: _Kind(ModuleId.RECURRING),
+    # A month expected to spend more than comes in: about the money, like budgets.
+    MONTH_OVERSPENT: _Kind(writers=False),
 }
 
 #: Failures only the person can end; the others may pass on their own, so they
@@ -610,6 +613,64 @@ async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
                     )
                 )
     await _reconcile(session, workspace.id, BUDGET_THRESHOLD, wanted)
+
+
+# --- The month's leftover ---------------------------------------------------
+
+
+async def _income_in_sight(session: AsyncSession, workspace_id: uuid.UUID) -> bool:
+    """Whether any income could count from this month on: pay kept as a
+    recurring entry, or money that came in. Two cheap reads, so a workspace
+    with neither never pays for the dashboard summaries."""
+    planned = select(RecurringTransaction.id).where(
+        RecurringTransaction.workspace_id == workspace_id,
+        RecurringTransaction.is_active.is_(True),
+        RecurringTransaction.type == "credit",
+    )
+    if await session.scalar(planned.limit(1)) is not None:
+        return True
+    month = app_today().replace(day=1)
+    received = select(Transaction.id).where(
+        Transaction.workspace_id == workspace_id,
+        Transaction.type == "credit",
+        or_(Transaction.date >= month, Transaction.reporting_date_override >= month),
+    )
+    return await session.scalar(received.limit(1)) is not None
+
+
+async def _check_month_leftover(session: AsyncSession, workspace: Workspace) -> None:
+    """A month expected to end short, told again each time it gets worse.
+
+    Only where income is expected in the month: without it there is no plan
+    to be short of, only one that was never written down."""
+    from app.services import month_leftover_service
+    from app.services.fx_rate_service import stored_rates_only
+
+    wanted: list[_Wanted] = []
+    if _has(workspace, MONTH_OVERSPENT) and await _income_in_sight(session, workspace.id):
+        for user_id in await _recipients(session, workspace.id, MONTH_OVERSPENT):
+            with stored_rates_only():
+                months = await month_leftover_service.upcoming(session, workspace.id, user_id)
+            for item in months:
+                if item.income <= 0 or item.leftover >= 0:
+                    continue
+                short = -item.leftover
+                wanted.append(
+                    _Wanted(
+                        user_id,
+                        f"{MONTH_OVERSPENT}:{item.month.isoformat()}",
+                        {
+                            "month": item.month.isoformat(),
+                            "income": str(item.income),
+                            "expenses": str(item.expenses),
+                            "short": str(short),
+                            "currency": item.currency,
+                        },
+                        # Sortable, so a deeper shortfall is news and a shallower one is not.
+                        newest=f"{int(short * 100):015d}",
+                    )
+                )
+    await _reconcile(session, workspace.id, MONTH_OVERSPENT, wanted)
 
 
 # --- Reminders, matches and invoices ----------------------------------------
@@ -1184,6 +1245,7 @@ _CHECKS = (
     _check_connections,
     _check_recurring,
     _check_budgets,
+    _check_month_leftover,
     _check_flags,
     _check_reconciliation,
     _check_category_suggestions,

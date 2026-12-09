@@ -7,6 +7,7 @@ import {
   FlaggedWidget,
   InvoicesDueWidget,
   InvoiceTotalsWidget,
+  MonthLeftoverWidget,
   RecurringRevenueWidget,
   CreditCardsWidget,
   MonthResultWidget,
@@ -126,6 +127,58 @@ describe('MonthResultWidget', () => {
     renderWithProviders(<MonthResultWidget scope={PAST} />)
     expect(await screen.findByText(`+${usd(500)}`)).toBeInTheDocument()
     expect(await screen.findByText(t('widgets.monthResult.previous', { amount: usd(-200) }))).toBeInTheDocument()
+  })
+})
+
+describe('MonthLeftoverWidget', () => {
+  function expected(income: number, expenses: number): DashboardSummary {
+    return { projected_income_primary: income, projected_expenses_primary: expenses } as DashboardSummary
+  }
+
+  it('shows what the month is expected to leave, and the two months after it', async () => {
+    const months: Record<string, DashboardSummary> = {
+      '2026-03-01': expected(3000, 2450.5),
+      '2026-04-01': expected(3200, 3475.25),
+      '2026-05-01': expected(3200, 1200),
+    }
+    api.dashboard.summary.mockImplementation(async (month: string) => months[month])
+    renderWithProviders(<MonthLeftoverWidget scope={PAST} />)
+
+    expect(await screen.findByText(usd(549.5))).toBeInTheDocument()
+    expect(screen.getByText(t('widgets.monthLeftover.left'))).toBeInTheDocument()
+    expect(screen.getByText(`+${usd(3000)}`)).toBeInTheDocument()
+    expect(screen.getByText(`-${usd(2450.5)}`)).toBeInTheDocument()
+    expect(await screen.findByText(usd(-275.25))).toBeInTheDocument()
+    expect(await screen.findByText(usd(2000))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'April 2026' })).toHaveAttribute('href', '/?month=2026-04')
+    expect(screen.getByRole('link', { name: 'May 2026' })).toHaveAttribute('href', '/?month=2026-05')
+  })
+
+  it('says when the month is expected to end short', async () => {
+    api.dashboard.summary.mockResolvedValue(expected(1000, 1250))
+    renderWithProviders(<MonthLeftoverWidget scope={PAST} />)
+
+    expect(await screen.findByText(t('widgets.monthLeftover.short'))).toBeInTheDocument()
+    expect(await screen.findAllByText(usd(-250))).toHaveLength(3)
+  })
+
+  it('says so when a following month fails to load, instead of loading for ever', async () => {
+    api.dashboard.summary.mockImplementation(async (month: string) => {
+      if (month === '2026-04-01') throw new Error('500')
+      return expected(1000, 400)
+    })
+    renderWithProviders(<MonthLeftoverWidget scope={PAST} />)
+
+    expect(await screen.findByText(t('widgets.monthLeftover.unavailable'))).toBeInTheDocument()
+    expect(await screen.findAllByText(usd(600))).toHaveLength(2)
+  })
+
+  it('asks for the income when none is expected, instead of calling the month short', async () => {
+    api.dashboard.summary.mockResolvedValue(expected(0, 900))
+    renderWithProviders(<MonthLeftoverWidget scope={PAST} />)
+
+    expect(await screen.findByText(t('widgets.monthLeftover.noIncome'))).toBeInTheDocument()
+    expect(screen.queryByText(t('widgets.monthLeftover.short'))).not.toBeInTheDocument()
   })
 })
 

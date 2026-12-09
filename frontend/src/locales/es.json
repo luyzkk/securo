@@ -4887,6 +4887,17 @@
       "hint": "Ingresos menos gastos este mes, comparado con el mes pasado.",
       "previous": "{{amount}} el mes pasado"
     },
+    "monthLeftover": {
+      "title": "Sobrante del mes",
+      "hint": "Lo que se espera que dejen este mes y los dos siguientes: ingresos previstos menos gastos previstos.",
+      "left": "queda después de todo lo previsto en el mes",
+      "short": "los gastos previstos superan los ingresos previstos",
+      "noIncome": "Todavía no hay ingresos previstos en este mes. Añade tu sueldo como recurrente.",
+      "income": "Ingresos previstos",
+      "expenses": "Gastos previstos",
+      "next": "Meses siguientes",
+      "unavailable": "No se pudo cargar"
+    },
     "upcoming": {
       "title": "Próximos",
       "hint": "Transacciones recurrentes que vencen en los próximos 30 días.",
@@ -5222,6 +5233,10 @@
         "label": "Recurrencias detectadas",
         "hint": "Se crearon recurrencias a partir de patrones en tus transacciones."
       },
+      "month_overspent": {
+        "label": "Mes en negativo",
+        "hint": "Se espera que un mes gaste más de lo que entra."
+      },
       "agent_routine": {
         "label": "Rutinas",
         "hint": "La rutina de un agente informó algo."
@@ -5246,6 +5261,10 @@
       "neutral_many": "Encontramos patrones en tus transacciones y creamos {{count}} recurrencias.",
       "neutral_other": "Encontramos patrones en tus transacciones y creamos {{count}} recurrencias.",
       "detail": "Si alguna no es realmente recurrente, puedes eliminarla."
+    },
+    "monthOverspent": {
+      "title": "{{month}} está {{amount}} en negativo",
+      "detail": "Gastos previstos {{expenses}}, ingresos previstos {{income}}."
     },
     "routine": {
       "detail": "Rutina: {{name}}"

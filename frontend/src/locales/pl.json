@@ -5030,6 +5030,17 @@
       "hint": "Przychody minus wydatki w tym miesiącu, w porównaniu z poprzednim.",
       "previous": "{{amount}} w poprzednim miesiącu"
     },
+    "monthLeftover": {
+      "title": "Nadwyżka miesiąca",
+      "hint": "Ile ma zostać w tym miesiącu i w dwóch następnych: przewidywane przychody minus przewidywane wydatki.",
+      "left": "zostaje po wszystkim, co przewidziano w tym miesiącu",
+      "short": "przewidywane wydatki przekraczają przewidywane przychody",
+      "noIncome": "W tym miesiącu nie przewidziano jeszcze żadnych przychodów. Dodaj swoją pensję jako pozycję cykliczną.",
+      "income": "Przewidywane przychody",
+      "expenses": "Przewidywane wydatki",
+      "next": "Kolejne miesiące",
+      "unavailable": "Nie wczytano"
+    },
     "upcoming": {
       "title": "Nadchodzące",
       "hint": "Transakcje cykliczne w ciągu najbliższych 30 dni.",
@@ -5369,6 +5380,10 @@
         "label": "Wykryte pozycje cykliczne",
         "hint": "Na podstawie wzorców w Twoich transakcjach utworzono pozycje cykliczne."
       },
+      "month_overspent": {
+        "label": "Miesiąc na minusie",
+        "hint": "W miesiącu przewidziano większe wydatki niż przychody."
+      },
       "agent_routine": {
         "label": "Rutyny",
         "hint": "Rutyna agenta coś zaraportowała."
@@ -5395,6 +5410,10 @@
       "neutral_many": "Znaleźliśmy wzorce w Twoich transakcjach i utworzyliśmy {{count}} pozycji cyklicznych.",
       "neutral_other": "Znaleźliśmy wzorce w Twoich transakcjach i utworzyliśmy {{count}} pozycji cyklicznej.",
       "detail": "Jeśli któraś z nich nie jest naprawdę cykliczna, możesz ją usunąć."
+    },
+    "monthOverspent": {
+      "title": "{{month}}: brakuje {{amount}}",
+      "detail": "Przewidywane wydatki {{expenses}}, przewidywane przychody {{income}}."
     },
     "routine": {
       "detail": "Rutyna: {{name}}"

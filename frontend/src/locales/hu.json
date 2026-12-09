@@ -4872,6 +4872,17 @@
       "hint": "Bevételek mínusz kiadások ebben a hónapban, az előzőhöz képest.",
       "previous": "{{amount}} az előző hónapban"
     },
+    "monthLeftover": {
+      "title": "A hónap maradéka",
+      "hint": "Mennyi marad várhatóan ebben a hónapban és a következő kettőben: várható bevétel mínusz várható kiadás.",
+      "left": "marad mindazok után, ami erre a hónapra várható",
+      "short": "a várható kiadás meghaladja a várható bevételt",
+      "noIncome": "Erre a hónapra még nincs várható bevétel. Vedd fel a fizetésedet ismétlődő tételként.",
+      "income": "Várható bevétel",
+      "expenses": "Várható kiadás",
+      "next": "Következő hónapok",
+      "unavailable": "Nem töltődött be"
+    },
     "upcoming": {
       "title": "Közelgő",
       "hint": "Ismétlődő tranzakciók a következő 30 napban.",
@@ -5207,6 +5218,10 @@
         "label": "Felismert ismétlődő tételek",
         "hint": "A tranzakcióid mintái alapján ismétlődő tételek jöttek létre."
       },
+      "month_overspent": {
+        "label": "Mínuszos hónap",
+        "hint": "Egy hónapban várhatóan több a kiadás, mint a bevétel."
+      },
       "agent_routine": {
         "label": "Rutinok",
         "hint": "Egy ügynök rutinja jelentett valamit."
@@ -5229,6 +5244,10 @@
       "neutral_one": "Mintákat találtunk a tranzakcióidban, és létrehoztunk {{count}} ismétlődő tételt.",
       "neutral_other": "Mintákat találtunk a tranzakcióidban, és létrehoztunk {{count}} ismétlődő tételt.",
       "detail": "Ha valamelyik nem igazán ismétlődő, törölheted."
+    },
+    "monthOverspent": {
+      "title": "{{month}}: {{amount}} hiányzik",
+      "detail": "Várható kiadás {{expenses}}, várható bevétel {{income}}."
     },
     "routine": {
       "detail": "Rutin: {{name}}"

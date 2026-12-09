@@ -4887,6 +4887,17 @@
       "hint": "Revenus moins dépenses ce mois-ci, comparé au mois dernier.",
       "previous": "{{amount}} le mois dernier"
     },
+    "monthLeftover": {
+      "title": "Reste du mois",
+      "hint": "Ce que ce mois et les deux suivants devraient laisser : revenus prévus moins dépenses prévues.",
+      "left": "reste après tout ce qui est prévu ce mois-ci",
+      "short": "les dépenses prévues dépassent les revenus prévus",
+      "noIncome": "Aucun revenu prévu ce mois-ci pour l'instant. Ajoutez votre salaire comme opération récurrente.",
+      "income": "Revenus prévus",
+      "expenses": "Dépenses prévues",
+      "next": "Mois suivants",
+      "unavailable": "Chargement impossible"
+    },
     "upcoming": {
       "title": "À venir",
       "hint": "Transactions récurrentes dues dans les 30 prochains jours.",
@@ -5222,6 +5233,10 @@
         "label": "Récurrences détectées",
         "hint": "Des récurrences ont été créées à partir de motifs dans vos transactions."
       },
+      "month_overspent": {
+        "label": "Mois dans le rouge",
+        "hint": "Un mois devrait dépenser plus qu'il ne rentre."
+      },
       "agent_routine": {
         "label": "Routines",
         "hint": "La routine d'un agent a rapporté quelque chose."
@@ -5246,6 +5261,10 @@
       "neutral_many": "Nous avons trouvé des motifs dans vos transactions et créé {{count}} récurrences.",
       "neutral_other": "Nous avons trouvé des motifs dans vos transactions et créé {{count}} récurrences.",
       "detail": "Si l'une d'elles n'est pas vraiment récurrente, vous pouvez la supprimer."
+    },
+    "monthOverspent": {
+      "title": "{{month}} : il manque {{amount}}",
+      "detail": "Dépenses prévues {{expenses}}, revenus prévus {{income}}."
     },
     "routine": {
       "detail": "Routine : {{name}}"

@@ -4873,6 +4873,17 @@
       "hint": "Einnahmen minus Ausgaben in diesem Monat, verglichen mit dem Vormonat.",
       "previous": "{{amount}} im Vormonat"
     },
+    "monthLeftover": {
+      "title": "Monatsrest",
+      "hint": "Was dieser Monat und die zwei folgenden voraussichtlich übrig lassen: erwartete Einnahmen minus erwartete Ausgaben.",
+      "left": "bleibt nach allem, was diesen Monat erwartet wird",
+      "short": "die erwarteten Ausgaben liegen über den erwarteten Einnahmen",
+      "noIncome": "In diesem Monat werden noch keine Einnahmen erwartet. Lege dein Gehalt als wiederkehrenden Eintrag an.",
+      "income": "Erwartete Einnahmen",
+      "expenses": "Erwartete Ausgaben",
+      "next": "Folgende Monate",
+      "unavailable": "Nicht geladen"
+    },
     "upcoming": {
       "title": "Demnächst",
       "hint": "Wiederkehrende Transaktionen in den nächsten 30 Tagen.",
@@ -5208,6 +5219,10 @@
         "label": "Erkannte wiederkehrende Einträge",
         "hint": "Aus Mustern in deinen Transaktionen wurden wiederkehrende Einträge erstellt."
       },
+      "month_overspent": {
+        "label": "Monat im Minus",
+        "hint": "Ein Monat gibt voraussichtlich mehr aus, als hereinkommt."
+      },
       "agent_routine": {
         "label": "Routinen",
         "hint": "Die Routine eines Agenten hat etwas berichtet."
@@ -5230,6 +5245,10 @@
       "neutral_one": "Wir haben Muster in deinen Transaktionen gefunden und {{count}} wiederkehrenden Eintrag erstellt.",
       "neutral_other": "Wir haben Muster in deinen Transaktionen gefunden und {{count}} wiederkehrende Einträge erstellt.",
       "detail": "Wenn einer davon nicht wirklich wiederkehrend ist, kannst du ihn löschen."
+    },
+    "monthOverspent": {
+      "title": "{{month}}: Es fehlen {{amount}}",
+      "detail": "Erwartete Ausgaben {{expenses}}, erwartete Einnahmen {{income}}."
     },
     "routine": {
       "detail": "Routine: {{name}}"
