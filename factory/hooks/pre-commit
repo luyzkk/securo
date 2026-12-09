@@ -6,6 +6,19 @@
 # instalados em .git/hooks pelo prek ou pelo pre-commit. Com o core.hooksPath em .githooks o git não lê
 # mais .git/hooks, então quem roda esses checks é este arquivo. Sem nenhum dos dois instalado, passa:
 # os mesmos checks estão na estação prove.
+
+# O ruff e o ty que esses checks chamam são os do venv do backend (`uv sync --all-extras`), que ninguém
+# ativa antes de commitar. O caminho sai de onde este arquivo está, e não de `git rev-parse`, que no
+# Windows devolve F:/..., com um dois-pontos que parte o PATH.
+hooks=$(cd "$(dirname "$0")" && pwd) || exit 1
+venv=$hooks/../../backend/.venv
+PATH=$venv/bin:$venv/Scripts:$PATH
+# No Windows os checks chamam dois comandos que não funcionam como estão: ver factory/hooks/windows/.
+case $(uname -s) in
+  MINGW* | MSYS* | CYGWIN*) PATH=$hooks/windows:$PATH ;;
+esac
+export PATH
+
 if command -v prek >/dev/null 2>&1; then exec prek run; fi
 if command -v pre-commit >/dev/null 2>&1; then exec pre-commit run; fi
 exit 0

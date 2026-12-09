@@ -101,7 +101,7 @@ stations:
     when_relevant:
       - >-
         Mudança em backend/**: em backend/, `uv run ruff check .`, `uv run ty check . --python-platform linux` e
-        `uv run python -X utf8 -m pytest -n auto @../factory/pytest-windows.txt` (cerca de 12 minutos nesta
+        `PYTHONUTF8=1 uv run python -m pytest -n auto @../factory/pytest-windows.txt` (cerca de 12 minutos nesta
         máquina; o CI do projeto original exige cobertura de 60% ou mais). Enquanto conserta, rode só o arquivo de
         teste tocado; antes de integrar, a suíte inteira.
       - >-
@@ -111,7 +111,7 @@ stations:
         Mudança em frontend/**: em frontend/, `bun run lint`, `bun run build` e `bun run test --testTimeout=30000`
         (cerca de 6 minutos nesta máquina; ver no `howto` as 4 falhas conhecidas).
       - >-
-        Mudança em rota da API (backend/app/api/**): em backend/, `uv run python -X utf8 -m pytest
+        Mudança em rota da API (backend/app/api/**): em backend/, `PYTHONUTF8=1 uv run python -m pytest
         tests/api_contract -n auto`.
     not_proof_of:
       - >-
@@ -129,7 +129,9 @@ stations:
     howto: >-
       Da raiz do worktree, com tudo commitado. O backend pede Python 3.14, que o `uv` baixa sozinho. Três cuidados
       do Windows, medidos na instalação: não existe `python3`, use `uv run python`; os scripts de .github/ci e de
-      backend/scripts leem arquivo sem dizer a codificação e quebram em cp1252, por isso o `-X utf8`; e o `ty` sem
+      backend/scripts leem arquivo sem dizer a codificação e quebram em cp1252, por isso o `-X utf8`, que não chega
+      aos processos filhos do `pytest -n auto`, onde um teste também lê arquivo assim: nos comandos do pytest vale
+      `PYTHONUTF8=1` na frente (sintaxe do Bash; no PowerShell, `$env:PYTHONUTF8 = '1'` numa linha antes); e o `ty` sem
       `--python-platform linux` acusa 21 erros em plugin_runner/ e em dois testes, por APIs que só existem no
       Linux (`resource`, `os.setuid`, `signal.SIGKILL`), onde o produto de fato roda. Pelo mesmo motivo a suíte usa
       factory/pytest-windows.txt, um argumento do pytest por linha e sem comentário: 16 arquivos que importam o
@@ -294,7 +296,9 @@ gaps:
   - >-
     O projeto original traz checks opcionais de commit no .pre-commit-config.yaml (ruff, cadeia de migrations, ty).
     Com `core.hooksPath` em .githooks o git não lê .git/hooks, onde o prek ou o pre-commit se instalam: por isso o
-    factory/hooks/pre-commit chama um dos dois quando estiver instalado.
+    factory/hooks/pre-commit chama um dos dois quando estiver instalado, com o venv do backend no PATH (é dele o
+    ruff e o ty que os checks chamam). No Windows, factory/hooks/windows/ entra na frente para o `ty` rodar com
+    `--python-platform linux` e o `python3` existir.
   - >-
     As decisões `by: instalacao` (push direto, upstream só leitura, upstream por merge, bun no frontend) esperam a
     confirmação do dono.

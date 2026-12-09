@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# O check `migration-chain` do .pre-commit-config.yaml chama `python3`. No Windows esse nome é um atalho
+# da Microsoft Store que só falha, e o script lê arquivo sem dizer a codificação (`howto` da estação prove).
+exec python.exe -X utf8 "$@"

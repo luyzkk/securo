@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# O check `ty` do .pre-commit-config.yaml chama `ty check .`. No Windows, sem `--python-platform linux`,
+# o ty acusa erros em APIs que só existem no Linux, onde o produto roda (`howto` da estação prove).
+# `ty.exe` é o do venv do backend, que o factory/hooks/pre-commit põe no PATH.
+exec ty.exe "$@" --python-platform linux
