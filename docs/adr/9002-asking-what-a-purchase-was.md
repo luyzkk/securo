@@ -15,7 +15,7 @@ Rules can already gather those purchases in one category. What was missing is th
 
 - **The workspace picks one category that asks.** Off until then. Which purchases land there is the rules' job, so nothing here names a bank or a wallet. The choice is kept in `app_settings` under `purchase_questions:<workspace id>` as the category and `since`, the day it was chosen: earlier purchases are never asked about. Choosing another category starts over from that day; a deleted category asks nothing. No table and no migration, so the fork adds nothing to the original project's migration line.
 - **Waiting is a reading, not a record.** `waiting` in `backend/app/services/purchase_question_service.py` returns the money-out rows that sit in the category from `since` to today, leaving out ignored rows, transfers and rows split by category. Moving the purchase anywhere, from any screen, answers it.
-- **A purchase in installments is one question**, asked by its first installment. The answer moves the others too. Banks give the purchase no id, so they are matched by account, purchase day, number of installments and an amount within the cents the division leaves over, one row per installment.
+- **A purchase in installments is one question**, asked by the earliest installment that waits. The answer moves the later ones too. Banks give the purchase no id, so they are matched by account, purchase day, number of installments and an amount within the cents the division leaves over, one row per installment.
 - **The answer is a category**, set with `transaction_service.bulk_update_category`, like a change made by hand in the transactions list. It is refused when the purchase no longer waits (404) and when it names the category that asks (400).
 - **Notification** (ADR 0041, a condition): `purchase_unidentified`, module `rules`, writers only, one per purchase with `transaction_id`, `name`, `date`, `amount`, `currency` and `installments`. It resolves when the purchase leaves the category. An answer and a change of category update it at once (`purchase_questions_changed`); everything else follows the hourly evaluation.
 - **Routes** in `backend/app/api/purchase_questions.py`, behind the `rules` module and its write gate, closed to access tokens (ADR 0012).
@@ -24,7 +24,8 @@ Rules can already gather those purchases in one category. What was missing is th
 ## Consequences
 
 - The notice comes with the bank: after the sync that brings the purchase, and up to an hour after it.
-- A bank that brings installments month by month delivers the later ones after the answer. They land in the asking category through the rule and, not being the first, are not asked about: they stay there until moved by hand.
+- A bank that brings installments month by month delivers the later ones after the answer. The rule files each in the asking category and it is asked about again, once a month.
+- Some banks date each installment by itself instead of by the purchase. Its later ones cannot be told from those of an older purchase, so only the first is asked about and moved; the others stay in the asking category until moved by hand.
 - A purchase dated before `since` is not asked about, even when the bank reports it later.
 - "Reset and reapply" on the rules page overwrites categories set by hand, answers included, and those purchases are asked about again.
 - The setting is not in the workspace backup: after a restore the category is chosen again.

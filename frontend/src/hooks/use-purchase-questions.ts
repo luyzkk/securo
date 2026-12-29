@@ -9,7 +9,8 @@ const KEY = ['purchase-questions'] as const
 
 /** The category whose new purchases are asked about, and those waiting (ADR 9002). */
 export function usePurchaseQuestions() {
-  const { data } = useQuery({ queryKey: KEY, queryFn: () => purchaseQuestions.get() })
+  // Read again on every visit: a notice raised in the background opens this list.
+  const { data } = useQuery({ queryKey: KEY, queryFn: () => purchaseQuestions.get(), staleTime: 0 })
   return { settings: data, questions: data?.items ?? [] }
 }
 

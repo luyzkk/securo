@@ -1947,6 +1947,7 @@
     "categoryFor": "Kategorie für den Einkauf über {{amount}} am {{date}}",
     "pick": "Was war es?",
     "answered": "Einkauf zugeordnet",
+    "notWaiting": "Dieser Einkauf wurde bereits zugeordnet",
     "settingTitle": "Nachfragen, was ein Einkauf war",
     "settingHint": "Zu jedem neuen Einkauf in dieser Kategorie wird nachgefragt.",
     "off": "Nicht fragen",

@@ -1946,6 +1946,7 @@
     "categoryFor": "{{date}} 的 {{amount}} 消费的分类",
     "pick": "是什么？",
     "answered": "消费已确认",
+    "notWaiting": "这笔消费已经确认过了",
     "settingTitle": "询问我每笔消费是什么",
     "settingHint": "进入此分类的每笔新消费都会向你询问。",
     "off": "不询问",

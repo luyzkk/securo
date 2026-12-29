@@ -1946,6 +1946,7 @@
     "categoryFor": "Category for the {{amount}} purchase on {{date}}",
     "pick": "What was it?",
     "answered": "Purchase identified",
+    "notWaiting": "This purchase was already identified",
     "settingTitle": "Ask me what a purchase was",
     "settingHint": "New purchases that land in this category are asked about, one by one.",
     "off": "Don't ask",

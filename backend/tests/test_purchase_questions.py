@@ -180,6 +180,48 @@ async def test_a_purchase_in_installments_is_asked_once_and_answered_whole(
         assert {row.category_id for row in rows} == {category.id}
 
 
+async def test_an_installment_that_arrives_after_the_answer_is_asked_about(
+    session: AsyncSession, client: AsyncClient, auth_headers, test_workspace, test_account, asking, groceries
+):
+    bought = app_today() - timedelta(days=62)
+    await _ask(session, asking, since=bought)
+    first = await _purchase(
+        session, test_account, asking, bought, installment_number=1, total_installments=3,
+        installment_purchase_date=bought,
+    )
+    url = f"{URL}/{first.id}/answer"
+    await client.post(url, json={"category_id": str(groceries.id)}, headers=auth_headers)
+
+    # Now the bank brings the other two, a month apart, and the rule files them.
+    second, third = [
+        await _purchase(
+            session, test_account, asking, bought + timedelta(days=31 * (number - 1)), installment_number=number,
+            total_installments=3, installment_purchase_date=bought,
+        )
+        for number in (2, 3)
+    ]
+
+    assert [row.id for row in await purchase_question_service.waiting(session, test_workspace.id)] == [second.id]
+    url = f"{URL}/{second.id}/answer"
+    response = await client.post(url, json={"category_id": str(groceries.id)}, headers=auth_headers)
+    assert response.json() == {"changed": 2}
+    await session.refresh(third)
+    assert third.category_id == groceries.id
+
+
+@pytest.mark.parametrize("bought_days_ago", [40, 0], ids=["bought before", "dated by the installment itself"])
+async def test_a_later_installment_of_an_older_purchase_is_not_asked_about(
+    session: AsyncSession, test_workspace, test_account, asking, bought_days_ago
+):
+    await _ask(session, asking)
+    await _purchase(
+        session, test_account, asking, installment_number=2, total_installments=3,
+        installment_purchase_date=app_today() - timedelta(days=bought_days_ago),
+    )
+
+    assert await purchase_question_service.waiting(session, test_workspace.id) == []
+
+
 async def test_moving_the_purchase_anywhere_else_ends_the_question(
     session: AsyncSession, test_workspace, test_account, asking, groceries
 ):

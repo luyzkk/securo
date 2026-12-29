@@ -1946,6 +1946,7 @@
     "categoryFor": "A(z) {{amount}} összegű vásárlás kategóriája ({{date}})",
     "pick": "Mi volt ez?",
     "answered": "Vásárlás azonosítva",
+    "notWaiting": "Ezt a vásárlást már azonosították",
     "settingTitle": "Kérdezze meg, mi volt a vásárlás",
     "settingHint": "Az ebbe a kategóriába kerülő minden új vásárlásról kérdés érkezik.",
     "off": "Ne kérdezzen",

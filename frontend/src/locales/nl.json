@@ -1948,6 +1948,7 @@
     "categoryFor": "Categorie voor de aankoop van {{amount}} op {{date}}",
     "pick": "Wat was het?",
     "answered": "Aankoop herkend",
+    "notWaiting": "Deze aankoop is al herkend",
     "settingTitle": "Vraag me wat een aankoop was",
     "settingHint": "Over elke nieuwe aankoop in deze categorie wordt een vraag gesteld.",
     "off": "Niet vragen",

@@ -2050,6 +2050,7 @@
     "categoryFor": "Kategória nákupu za {{amount}} zo dňa {{date}}",
     "pick": "Čo to bolo?",
     "answered": "Nákup určený",
+    "notWaiting": "Tento nákup už bol určený",
     "settingTitle": "Pýtať sa, čo bol nákup",
     "settingHint": "Na každý nový nákup v tejto kategórii sa objaví otázka.",
     "off": "Nepýtať sa",

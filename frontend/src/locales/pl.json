@@ -2029,6 +2029,7 @@
     "categoryFor": "Kategoria zakupu za {{amount}} z dnia {{date}}",
     "pick": "Co to było?",
     "answered": "Zakup rozpoznany",
+    "notWaiting": "Ten zakup został już rozpoznany",
     "settingTitle": "Pytaj mnie, czym był zakup",
     "settingHint": "O każdy nowy zakup w tej kategorii pojawi się pytanie.",
     "off": "Nie pytaj",

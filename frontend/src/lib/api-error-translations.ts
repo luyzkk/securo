@@ -13,6 +13,7 @@ import { quotaMessageKey } from '@/lib/quota'
 const KNOWN_MESSAGES: Record<string, string> = {
   'Enter a valid http or https endpoint URL': 'agents.connections.baseUrlInvalid',
   'Stopped.': 'agents.chat.stopped',
+  'This purchase is not waiting for an answer': 'purchaseQuestions.notWaiting',
   'The answer was interrupted when the server restarted. Ask again to continue.': 'agents.chat.interrupted',
   'The agent is still answering in this conversation': 'agents.chat.stillAnswering',
   'The recording is empty.': 'agents.voice.errors.empty',

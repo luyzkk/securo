@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_today
@@ -74,8 +74,10 @@ async def choose(
 async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transaction]:
     """The purchases nobody identified yet, newest first.
 
-    A purchase in installments is asked about once, by its first one: the
-    bank may list them all at once, each on its own month."""
+    A purchase in installments is one question, asked by the earliest that
+    waits: the first one, or a later one the bank only brought after the
+    answer. A later one dated by itself may belong to a purchase from before
+    `since`, so it is not asked about."""
     chosen = await asking(session, workspace_id)
     if chosen is None:
         return []
@@ -85,11 +87,19 @@ async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transa
             *_unidentified(workspace_id, chosen),
             Transaction.date >= chosen.since,
             Transaction.date <= app_today(),
-            or_(Transaction.installment_number.is_(None), Transaction.installment_number == 1),
+            or_(
+                Transaction.installment_number.is_(None),
+                Transaction.installment_number == 1,
+                and_(
+                    Transaction.installment_purchase_date >= chosen.since,
+                    Transaction.installment_purchase_date < Transaction.date,
+                ),
+            ),
         )
         .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id)
     )
-    return list(rows.scalars())
+    found = list(rows.scalars())
+    return [row for row in found if not any(_is_later_installment(row, other) for other in found)]
 
 
 async def answer(
@@ -119,36 +129,44 @@ def _unidentified(workspace_id: uuid.UUID, chosen: Asking) -> list[ColumnElement
     ]
 
 
-async def _later_installments(
-    session: AsyncSession, workspace_id: uuid.UUID, chosen: Asking, first: Transaction
-) -> list[Transaction]:
-    """The other installments of a purchase, as far as the bank's rows tell.
+def _is_later_installment(row: Transaction, of: Transaction) -> bool:
+    """Whether the bank's rows read as the same purchase, this one billed later.
 
-    Banks give no id to the purchase, so they are the rows of the same card,
-    purchase day and number of installments whose amount differs by no more
-    than the cents left over from the division. Two purchases alike in all of
-    that are worth the same: each answer takes one row per installment."""
-    total = first.total_installments
-    if total is None or total < 2 or first.installment_purchase_date is None:
+    Banks give no id to the purchase, so it is the same card, purchase day and
+    number of installments, and an amount that differs by no more than the
+    cents left over from the division."""
+    return (
+        of.total_installments is not None
+        and of.installment_purchase_date is not None
+        and (row.account_id, row.currency, row.total_installments, row.installment_purchase_date)
+        == (of.account_id, of.currency, of.total_installments, of.installment_purchase_date)
+        and (row.installment_number or 1) > (of.installment_number or 1)
+        and abs(row.amount - of.amount) <= Decimal(of.total_installments) / 100
+    )
+
+
+async def _later_installments(
+    session: AsyncSession, workspace_id: uuid.UUID, chosen: Asking, purchase: Transaction
+) -> list[Transaction]:
+    """One row per later installment, the closest in amount: two purchases
+    alike in everything else are worth the same, so either's will do."""
+    if purchase.installment_purchase_date is None:
         return []
     rows = await session.execute(
         select(Transaction)
         .where(
             *_unidentified(workspace_id, chosen),
-            Transaction.account_id == first.account_id,
-            Transaction.currency == first.currency,
-            Transaction.total_installments == total,
-            Transaction.installment_purchase_date == first.installment_purchase_date,
-            Transaction.installment_number > 1,
+            Transaction.account_id == purchase.account_id,
+            Transaction.installment_purchase_date == purchase.installment_purchase_date,
         )
-        .order_by(Transaction.installment_number, Transaction.id)
+        .order_by(Transaction.id)
     )
-    leftover = Decimal(total) / 100
     closest: dict[Optional[int], Transaction] = {}
     for row in rows.scalars():
-        gap = abs(row.amount - first.amount)
+        if not _is_later_installment(row, purchase):
+            continue
         held = closest.get(row.installment_number)
-        if gap <= leftover and (held is None or gap < abs(held.amount - first.amount)):
+        if held is None or abs(row.amount - purchase.amount) < abs(held.amount - purchase.amount):
             closest[row.installment_number] = row
     return list(closest.values())
 

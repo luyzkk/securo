@@ -1946,6 +1946,7 @@
     "categoryFor": "{{date}}の{{amount}}の購入のカテゴリ",
     "pick": "何でしたか？",
     "answered": "購入の内容を登録しました",
+    "notWaiting": "この購入はすでに登録済みです",
     "settingTitle": "購入の内容を確認する",
     "settingHint": "このカテゴリに入った新しい購入について、1件ずつ質問します。",
     "off": "質問しない",

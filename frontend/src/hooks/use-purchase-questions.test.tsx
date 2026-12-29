@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
+import { isKnownApiMessage } from '@/lib/api-error-translations'
 import { usePurchaseQuestionActions, usePurchaseQuestions } from '@/hooks/use-purchase-questions'
 import { renderWithProviders } from '@/test/utils'
 
@@ -19,10 +20,12 @@ function Probe() {
 it('reads the list again when someone else already answered', async () => {
   api.purchaseQuestions.get.mockResolvedValueOnce({ category_id: 'c', since: '2026-12-29', items: [{}] })
   api.purchaseQuestions.get.mockResolvedValue({ category_id: 'c', since: '2026-12-29', items: [] })
-  api.purchaseQuestions.answer.mockRejectedValue(new Error('404'))
+  const detail = 'This purchase is not waiting for an answer'
+  api.purchaseQuestions.answer.mockRejectedValue({ response: { status: 404, data: { detail } } })
   renderWithProviders(<Probe />)
 
   await userEvent.click(await screen.findByText('1 waiting'))
 
   await waitFor(() => expect(screen.getByText('0 waiting')).toBeInTheDocument())
+  expect(isKnownApiMessage(detail)).toBe(true)
 })

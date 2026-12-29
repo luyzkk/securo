@@ -14,6 +14,10 @@ export function PurchaseQuestionsRow() {
   const { settings } = usePurchaseQuestions()
   const { choose } = usePurchaseQuestionActions()
   const { data: categoryList = [] } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
+  const { data: allCategories = [] } = useQuery({
+    queryKey: ['categories', 'management'],
+    queryFn: categoriesApi.listIncludingHidden,
+  })
   const { data: groupList = [] } = useQuery({ queryKey: ['categoryGroups'], queryFn: categoryGroupsApi.list })
 
   if (!settings) return null
@@ -35,6 +39,7 @@ export function PurchaseQuestionsRow() {
               onChange={(value) => choose.mutate(value || null)}
               categories={categoryList}
               groups={groupList}
+              currentCategory={allCategories.find((c) => c.id === settings.category_id)}
               placeholder={t('purchaseQuestions.off')}
               disabled={choose.isPending}
               labelledBy="purchase-questions-setting"

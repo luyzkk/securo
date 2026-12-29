@@ -1952,6 +1952,7 @@
     "categoryFor": "Categoria da compra de {{amount}} em {{date}}",
     "pick": "O que foi?",
     "answered": "Compra identificada",
+    "notWaiting": "Esta compra já foi identificada",
     "settingTitle": "Perguntar o que foi a compra",
     "settingHint": "Cada compra nova que cair nesta categoria vira uma pergunta.",
     "off": "Não perguntar",
