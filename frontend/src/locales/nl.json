@@ -1963,6 +1963,24 @@
     "basis": "Telt alleen wat al verwacht wordt: inkomsten, vaste lasten en aankopen tot nu toe.",
     "failed": "Berekenen is mislukt. Probeer het opnieuw."
   },
+  "toldPurchases": {
+    "open": "Ik heb dit gekocht",
+    "description": "Het telt meteen mee. Als de afschrijving van de bank binnenkomt, wordt die aan deze aankoop gekoppeld en telt niets dubbel.",
+    "what": "Wat en waar",
+    "payment": "Hoe je hebt betaald",
+    "accountsFailed": "Je rekeningen konden niet worden geladen.",
+    "notAhead": "Kies vandaag of een eerdere dag.",
+    "save": "Aankoop opslaan",
+    "saved": "Aankoop opgeslagen",
+    "alreadyThere": "De bank heeft al een vergelijkbare afschrijving aangeleverd. Is het deze aankoop?",
+    "thisOne": "Het is deze",
+    "another": "Geen van deze, het is een andere aankoop",
+    "waiting": "Wacht op de afschrijving van de bank",
+    "waitingHint": "Is de afschrijving er al maar niet gekoppeld? Verwijder de aankoop hier, zodat die niet dubbel telt.",
+    "remove": "{{description}} verwijderen",
+    "removeTitle": "Deze aankoop verwijderen?",
+    "removeHint": "De aankoop telt niet meer mee in je maanden. Komt de afschrijving van de bank binnen, dan verschijnt die vanzelf."
+  },
   "purchaseQuestions": {
     "title": "Wat waren deze aankopen?",
     "hint": "De bank heeft het niet vermeld. Kies voor elke aankoop een categorie.",

@@ -1967,6 +1967,24 @@
     "basis": "Ne compte que ce qui est déjà prévu : revenus, charges fixes et achats déjà enregistrés.",
     "failed": "Calcul impossible. Réessayez."
   },
+  "toldPurchases": {
+    "open": "J'ai acheté ceci",
+    "description": "L'achat compte tout de suite. Quand le débit de la banque arrive, il rejoint cet achat et rien ne compte deux fois.",
+    "what": "Quoi et où",
+    "payment": "Comment vous avez payé",
+    "accountsFailed": "Impossible de charger vos comptes.",
+    "notAhead": "Choisissez aujourd'hui ou un jour passé.",
+    "save": "Enregistrer l'achat",
+    "saved": "Achat enregistré",
+    "alreadyThere": "La banque a déjà transmis un débit semblable. Est-ce cet achat ?",
+    "thisOne": "C'est celui-ci",
+    "another": "Aucun, c'est un autre achat",
+    "waiting": "En attente du débit de la banque",
+    "waitingHint": "Si le débit est déjà arrivé sans rejoindre l'achat, supprimez l'achat ici pour qu'il ne compte pas deux fois.",
+    "remove": "Supprimer {{description}}",
+    "removeTitle": "Supprimer cet achat ?",
+    "removeHint": "Il ne compte plus dans vos mois. Si le débit de la banque arrive, il apparaît tout seul."
+  },
   "purchaseQuestions": {
     "title": "À quoi correspondent ces achats ?",
     "hint": "La banque ne l'a pas indiqué. Choisissez une catégorie pour chacun.",

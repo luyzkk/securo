@@ -20,6 +20,7 @@ This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9
 | [9001](9001-month-leftover-and-its-alert.md) | A month's leftover is the dashboard's expected income minus its expected spending, with an alert when it is short |
 | [9002](9002-asking-what-a-purchase-was.md) | A category can mean "to identify": its new purchases are asked about, and the answer is the category they move to |
 | [9003](9003-previewing-a-purchase.md) | A purchase can be previewed: each month's leftover without it and with it, read from the dashboard and never stored |
+| [9004](9004-telling-a-purchase-before-the-bank.md) | A purchase can be told before the bank brings it; the charge joins it by account, day and amount, so it counts once |
 
 ## Index
 

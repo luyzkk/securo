@@ -1961,6 +1961,24 @@
     "basis": "只计算已预期的项目：收入、固定支出和目前已记录的购买。",
     "failed": "无法计算，请重试。"
   },
+  "toldPurchases": {
+    "open": "我买了这个",
+    "description": "立即计入。银行扣款到达后会与这笔消费合并，不会重复计算。",
+    "what": "买了什么、在哪里",
+    "payment": "付款方式",
+    "accountsFailed": "无法加载您的账户。",
+    "notAhead": "请选择今天或更早的日期。",
+    "save": "保存消费",
+    "saved": "消费已保存",
+    "alreadyThere": "银行已带来一笔相似的扣款。是这笔消费吗？",
+    "thisOne": "就是这笔",
+    "another": "都不是，这是另一笔消费",
+    "waiting": "等待银行扣款",
+    "waitingHint": "如果扣款已到但没有合并，请在此删除这笔消费，以免重复计算。",
+    "remove": "删除 {{description}}",
+    "removeTitle": "删除这笔消费？",
+    "removeHint": "它将不再计入您的月份。如果银行扣款到达，会自动显示。"
+  },
   "purchaseQuestions": {
     "title": "这些消费是什么？",
     "hint": "银行没有说明。请为每一笔选择分类。",

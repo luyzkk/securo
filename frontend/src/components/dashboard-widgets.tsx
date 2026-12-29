@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -14,10 +14,11 @@ import { monthLabel, monthLastDay, shiftMonth } from '@/lib/month-utils'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { useAssistant } from '@/contexts/assistant-context'
-import { useHasModule } from '@/contexts/workspace-context'
+import { WorkspaceContext, useHasModule } from '@/contexts/workspace-context'
 import { AccountIcon } from '@/components/account-icon'
 import { CategoryIcon } from '@/components/category-icon'
 import { PurchasePreviewDialog } from '@/components/purchase-preview-dialog'
+import { ToldPurchaseDialog } from '@/components/told-purchase-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -308,7 +309,9 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
   const locale = useDisplayLocale()
   const dateLocale = useDateLocale()
   const { mask } = usePrivacyMode()
+  const canWrite = useContext(WorkspaceContext)?.canWrite ?? false
   const [previewing, setPreviewing] = useState(false)
+  const [telling, setTelling] = useState(false)
   const ahead = [shiftMonth(scope.month, 1), shiftMonth(scope.month, 2)]
   const { data: summary, isLoading, isError, refetch } = useSummary(scope)
   const next = useSummary(scope, ahead[0])
@@ -377,9 +380,17 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
           </ul>
           {!inCollection && (
             <>
-              <Button variant="outline" size="sm" className="w-full" onClick={() => setPreviewing(true)}>
-                {t('purchasePreview.open')}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => setPreviewing(true)}>
+                  {t('purchasePreview.open')}
+                </Button>
+                {canWrite && (
+                  <Button variant="outline" size="sm" className="flex-1" onClick={() => setTelling(true)}>
+                    {t('toldPurchases.open')}
+                  </Button>
+                )}
+              </div>
+              <ToldPurchaseDialog open={telling} onOpenChange={setTelling} currency={scope.currency} />
               <PurchasePreviewDialog open={previewing} onOpenChange={setPreviewing} currency={scope.currency} />
             </>
           )}

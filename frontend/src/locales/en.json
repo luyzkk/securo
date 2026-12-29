@@ -1961,6 +1961,24 @@
     "basis": "Counts only what is already expected: income, fixed bills and purchases recorded so far.",
     "failed": "Couldn't work it out. Try again."
   },
+  "toldPurchases": {
+    "open": "I bought this",
+    "description": "It counts right away. When the bank's charge arrives, it joins this purchase and nothing counts twice.",
+    "what": "What it was and where",
+    "payment": "How you paid",
+    "accountsFailed": "Couldn't load your accounts.",
+    "notAhead": "Choose today or an earlier day.",
+    "save": "Save purchase",
+    "saved": "Purchase saved",
+    "alreadyThere": "The bank already brought a charge like this. Is it this purchase?",
+    "thisOne": "It's this one",
+    "another": "None of these, it's another purchase",
+    "waiting": "Waiting for the bank's charge",
+    "waitingHint": "If a charge already came and did not join, delete the purchase here so it doesn't count twice.",
+    "remove": "Delete {{description}}",
+    "removeTitle": "Delete this purchase?",
+    "removeHint": "It stops counting in your months. If the bank's charge arrives, it shows up on its own."
+  },
   "purchaseQuestions": {
     "title": "What were these purchases?",
     "hint": "The bank did not say. Pick a category for each one.",

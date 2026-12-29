@@ -2044,6 +2044,24 @@
     "basis": "Liczy tylko to, co już przewidziane: przychody, stałe opłaty i zapisane dotąd zakupy.",
     "failed": "Nie udało się obliczyć. Spróbuj ponownie."
   },
+  "toldPurchases": {
+    "open": "Kupiłem/Kupiłam to",
+    "description": "Liczy się od razu. Gdy przyjdzie obciążenie z banku, połączy się z tym zakupem i nic nie policzy się dwa razy.",
+    "what": "Co i gdzie",
+    "payment": "Jak zapłacono",
+    "accountsFailed": "Nie udało się wczytać Twoich kont.",
+    "notAhead": "Wybierz dzisiaj lub wcześniejszy dzień.",
+    "save": "Zapisz zakup",
+    "saved": "Zakup zapisany",
+    "alreadyThere": "Bank przysłał już podobne obciążenie. Czy to ten zakup?",
+    "thisOne": "To ten",
+    "another": "Żadne z nich, to inny zakup",
+    "waiting": "Oczekiwanie na obciążenie z banku",
+    "waitingHint": "Jeśli obciążenie już przyszło i się nie połączyło, usuń zakup tutaj, aby nie liczył się dwa razy.",
+    "remove": "Usuń {{description}}",
+    "removeTitle": "Usunąć ten zakup?",
+    "removeHint": "Przestanie się liczyć w Twoich miesiącach. Jeśli przyjdzie obciążenie z banku, pojawi się samo."
+  },
   "purchaseQuestions": {
     "title": "Czym były te zakupy?",
     "hint": "Bank tego nie podał. Wybierz kategorię dla każdego z nich.",

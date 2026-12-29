@@ -114,7 +114,7 @@ async def answer(
         raise NotWaitingError("This purchase is not waiting for an answer")
     if category_id == chosen.category_id:
         raise ValueError("Choose a category other than the one that asks")
-    rows = [purchase, *await _later_installments(session, workspace_id, chosen, purchase)]
+    rows = [purchase, *await later_installments(session, workspace_id, purchase, *_unidentified(workspace_id, chosen))]
     return await transaction_service.bulk_update_category(
         session, workspace_id, [row.id for row in rows], category_id
     )
@@ -147,8 +147,8 @@ def _is_later_installment(row: Transaction, of: Transaction) -> bool:
     )
 
 
-async def _later_installments(
-    session: AsyncSession, workspace_id: uuid.UUID, chosen: Asking, purchase: Transaction
+async def later_installments(
+    session: AsyncSession, workspace_id: uuid.UUID, purchase: Transaction, *only: ColumnElement[bool]
 ) -> list[Transaction]:
     """One row per later installment, the closest in amount: two purchases
     alike in everything else are worth the same, so either's will do."""
@@ -157,7 +157,8 @@ async def _later_installments(
     rows = await session.execute(
         select(Transaction)
         .where(
-            *_unidentified(workspace_id, chosen),
+            *only,
+            Transaction.workspace_id == workspace_id,
             Transaction.account_id == purchase.account_id,
             Transaction.installment_purchase_date == purchase.installment_purchase_date,
         )

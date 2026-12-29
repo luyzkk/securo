@@ -1967,6 +1967,24 @@
     "basis": "Conta solo ciò che è già previsto: entrate, spese fisse e acquisti registrati finora.",
     "failed": "Calcolo non riuscito. Riprova."
   },
+  "toldPurchases": {
+    "open": "Ho comprato questo",
+    "description": "Conta subito. Quando arriva l'addebito della banca, si unisce a questo acquisto e nulla conta due volte.",
+    "what": "Che cos'era e dove",
+    "payment": "Come hai pagato",
+    "accountsFailed": "Impossibile caricare i tuoi conti.",
+    "notAhead": "Scegli oggi o un giorno passato.",
+    "save": "Salva acquisto",
+    "saved": "Acquisto salvato",
+    "alreadyThere": "La banca ha già portato un addebito simile. È questo acquisto?",
+    "thisOne": "È questo",
+    "another": "Nessuno di questi, è un altro acquisto",
+    "waiting": "In attesa dell'addebito della banca",
+    "waitingHint": "Se l'addebito è già arrivato e non si è unito, elimina qui l'acquisto così non conta due volte.",
+    "remove": "Elimina {{description}}",
+    "removeTitle": "Eliminare questo acquisto?",
+    "removeHint": "Non conta più nei tuoi mesi. Se arriva l'addebito della banca, compare da solo."
+  },
   "purchaseQuestions": {
     "title": "Che cos'erano questi acquisti?",
     "hint": "La banca non l'ha indicato. Scegli una categoria per ciascuno.",

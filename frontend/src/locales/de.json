@@ -1962,6 +1962,24 @@
     "basis": "Zählt nur, was bereits erwartet wird: Einnahmen, Fixkosten und bisher erfasste Käufe.",
     "failed": "Berechnung nicht möglich. Versuchen Sie es erneut."
   },
+  "toldPurchases": {
+    "open": "Das habe ich gekauft",
+    "description": "Der Kauf zählt sofort. Wenn die Abbuchung der Bank eintrifft, wird sie mit diesem Kauf verbunden und nichts zählt doppelt.",
+    "what": "Was und wo",
+    "payment": "Wie Sie bezahlt haben",
+    "accountsFailed": "Ihre Konten konnten nicht geladen werden.",
+    "notAhead": "Wählen Sie heute oder einen früheren Tag.",
+    "save": "Kauf speichern",
+    "saved": "Kauf gespeichert",
+    "alreadyThere": "Die Bank hat bereits eine ähnliche Abbuchung geliefert. Ist es dieser Kauf?",
+    "thisOne": "Das ist er",
+    "another": "Keine davon, es ist ein anderer Kauf",
+    "waiting": "Warten auf die Abbuchung der Bank",
+    "waitingHint": "Wenn die Abbuchung schon da ist und nicht verbunden wurde, löschen Sie den Kauf hier, damit er nicht doppelt zählt.",
+    "remove": "{{description}} löschen",
+    "removeTitle": "Diesen Kauf löschen?",
+    "removeHint": "Er zählt nicht mehr in Ihren Monaten. Wenn die Abbuchung der Bank eintrifft, erscheint sie von selbst."
+  },
   "purchaseQuestions": {
     "title": "Was waren diese Einkäufe?",
     "hint": "Die Bank hat es nicht angegeben. Wähle für jeden eine Kategorie.",

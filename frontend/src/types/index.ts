@@ -3201,6 +3201,37 @@ export interface AppNotificationList {
   unread_count: number
 }
 
+/** A purchase told by the person, or a bank charge that may be it (ADR 9004). */
+export interface PurchaseRow {
+  transaction_id: string
+  account_id: string
+  category_id: string | null
+  description: string
+  date: string
+  /** The whole price, over `installments`. */
+  amount: string
+  currency: string
+  installments: number
+}
+
+export interface ToldPurchaseRequest {
+  amount: string
+  installments: number
+  account_id: string
+  category_id: string
+  description: string
+  date: string
+  /** The charge already there that this purchase is, or that it is none of them. */
+  transaction_id?: string
+  is_new?: boolean
+}
+
+export interface ToldPurchaseResult {
+  /** False when the person has to say first which of `already_there` it is. */
+  recorded: boolean
+  already_there: PurchaseRow[]
+}
+
 export interface PurchasePreviewRequest {
   amount: string
   installments: number

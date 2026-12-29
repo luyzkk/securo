@@ -178,3 +178,9 @@ def check_zero_rate(
             if ratio == 0:
                 return
     raise ValueError("fx_rate_used must be greater than zero")
+
+
+def split_price(amount: Decimal, count: int) -> list[Decimal]:
+    """Equal parts that add up to the price: the first ones take the spare cents."""
+    cents, spare = divmod(int(amount * 100), count)
+    return [Decimal(cents + (index < spare)) / 100 for index in range(count)]

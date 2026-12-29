@@ -33,6 +33,7 @@ export function invalidateFinancialQueries(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ['recurring', 'price-history'] })
   queryClient.invalidateQueries({ queryKey: ['card-recurring'] })
   queryClient.invalidateQueries({ queryKey: ['purchase-questions'] })
+  queryClient.invalidateQueries({ queryKey: ['told-purchases'] })
 }
 
 // A bank sync (native, plugin or a new connection) can change its connections,

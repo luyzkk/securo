@@ -163,6 +163,9 @@ import type {
   PortfolioInvestedPoint,
   PurchasePreview,
   PurchasePreviewRequest,
+  PurchaseRow,
+  ToldPurchaseRequest,
+  ToldPurchaseResult,
 } from '@/types'
 
 const api = axios.create({
@@ -2763,6 +2766,12 @@ export const categoryFallback = {
 }
 
 // Asking what a purchase was (ADR 9002).
+export const toldPurchases = {
+  list: async (): Promise<PurchaseRow[]> => (await api.get('/told-purchases')).data,
+  tell: async (purchase: ToldPurchaseRequest): Promise<ToldPurchaseResult> =>
+    (await api.post('/told-purchases', purchase)).data,
+}
+
 export interface PurchaseQuestions {
   /** The category whose new purchases are asked about, or null when it asks nothing. */
   category_id: string | null

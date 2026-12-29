@@ -2081,6 +2081,24 @@
     "basis": "Počítá jen to, co se už očekává: příjmy, pevné výdaje a dosud zapsané nákupy.",
     "failed": "Výpočet se nezdařil. Zkuste to znovu."
   },
+  "toldPurchases": {
+    "open": "Tohle jsem koupil/a",
+    "description": "Započítá se hned. Až dorazí platba z banky, spojí se s tímto nákupem a nic se nezapočítá dvakrát.",
+    "what": "Co a kde",
+    "payment": "Jak jste zaplatili",
+    "accountsFailed": "Vaše účty se nepodařilo načíst.",
+    "notAhead": "Vyberte dnešek nebo dřívější den.",
+    "save": "Uložit nákup",
+    "saved": "Nákup uložen",
+    "alreadyThere": "Banka už přinesla podobnou platbu. Je to tento nákup?",
+    "thisOne": "Je to tato",
+    "another": "Žádná z nich, je to jiný nákup",
+    "waiting": "Čeká se na platbu z banky",
+    "waitingHint": "Pokud platba už dorazila a nespojila se, smažte nákup zde, aby se nezapočítal dvakrát.",
+    "remove": "Smazat {{description}}",
+    "removeTitle": "Smazat tento nákup?",
+    "removeHint": "Přestane se počítat ve vašich měsících. Pokud platba z banky dorazí, objeví se sama."
+  },
   "purchaseQuestions": {
     "title": "Co byly tyto nákupy?",
     "hint": "Banka to neuvedla. Vyberte pro každý kategorii.",

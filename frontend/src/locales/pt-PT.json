@@ -1966,6 +1966,24 @@
     "basis": "Conta só o que já está previsto: receitas, despesas fixas e compras já registadas.",
     "failed": "Não foi possível calcular. Tente novamente."
   },
+  "toldPurchases": {
+    "open": "Comprei isto",
+    "description": "Conta de imediato. Quando a cobrança do banco chegar, junta-se a esta compra e nada conta duas vezes.",
+    "what": "O que foi e onde",
+    "payment": "Como pagou",
+    "accountsFailed": "Não foi possível carregar as suas contas.",
+    "notAhead": "Escolha hoje ou um dia que já passou.",
+    "save": "Guardar compra",
+    "saved": "Compra guardada",
+    "alreadyThere": "O banco já trouxe uma cobrança parecida. É esta compra?",
+    "thisOne": "É esta",
+    "another": "Nenhuma destas, é outra compra",
+    "waiting": "À espera da cobrança do banco",
+    "waitingHint": "Se a cobrança já chegou e não se juntou, elimine a compra aqui para não contar duas vezes.",
+    "remove": "Eliminar {{description}}",
+    "removeTitle": "Eliminar esta compra?",
+    "removeHint": "Deixa de contar nos seus meses. Se a cobrança do banco chegar, aparece por si."
+  },
   "purchaseQuestions": {
     "title": "O que foram estas compras?",
     "hint": "O banco não indicou. Escolha uma categoria para cada uma.",

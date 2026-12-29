@@ -1967,6 +1967,24 @@
     "basis": "Solo cuenta lo ya previsto: ingresos, gastos fijos y compras registradas hasta ahora.",
     "failed": "No se pudo calcular. Inténtalo de nuevo."
   },
+  "toldPurchases": {
+    "open": "Compré esto",
+    "description": "Cuenta al momento. Cuando llegue el cargo del banco, se une a esta compra y nada cuenta dos veces.",
+    "what": "Qué fue y dónde",
+    "payment": "Cómo pagaste",
+    "accountsFailed": "No se pudieron cargar tus cuentas.",
+    "notAhead": "Elige hoy o un día anterior.",
+    "save": "Guardar compra",
+    "saved": "Compra guardada",
+    "alreadyThere": "El banco ya trajo un cargo parecido. ¿Es esta compra?",
+    "thisOne": "Es este",
+    "another": "Ninguno de estos, es otra compra",
+    "waiting": "Esperando el cargo del banco",
+    "waitingHint": "Si el cargo ya llegó y no se unió, elimina aquí la compra para que no cuente dos veces.",
+    "remove": "Eliminar {{description}}",
+    "removeTitle": "¿Eliminar esta compra?",
+    "removeHint": "Deja de contar en tus meses. Si llega el cargo del banco, aparece por sí solo."
+  },
   "purchaseQuestions": {
     "title": "¿Qué fueron estas compras?",
     "hint": "El banco no lo indicó. Elige una categoría para cada una.",

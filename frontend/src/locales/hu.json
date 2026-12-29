@@ -1961,6 +1961,24 @@
     "basis": "Csak a már várható tételeket számolja: bevételek, állandó kiadások és az eddig rögzített vásárlások.",
     "failed": "A számítás nem sikerült. Próbálja újra."
   },
+  "toldPurchases": {
+    "open": "Ezt megvettem",
+    "description": "Azonnal beleszámít. Amikor megérkezik a banki terhelés, ehhez a vásárláshoz kapcsolódik, és semmi sem számít kétszer.",
+    "what": "Mi volt és hol",
+    "payment": "Hogyan fizetett",
+    "accountsFailed": "Nem sikerült betölteni a számláit.",
+    "notAhead": "Válassza a mai vagy egy korábbi napot.",
+    "save": "Vásárlás mentése",
+    "saved": "Vásárlás mentve",
+    "alreadyThere": "A bank már hozott egy hasonló terhelést. Ez az a vásárlás?",
+    "thisOne": "Ez az",
+    "another": "Egyik sem, ez másik vásárlás",
+    "waiting": "Várakozás a banki terhelésre",
+    "waitingHint": "Ha a terhelés már megérkezett, de nem kapcsolódott össze, törölje itt a vásárlást, hogy ne számítson kétszer.",
+    "remove": "{{description}} törlése",
+    "removeTitle": "Törli ezt a vásárlást?",
+    "removeHint": "Többé nem számít bele a hónapjaiba. Ha a banki terhelés megérkezik, magától megjelenik."
+  },
   "purchaseQuestions": {
     "title": "Mik voltak ezek a vásárlások?",
     "hint": "A bank nem közölte. Válasszon mindegyikhez kategóriát.",

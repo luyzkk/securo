@@ -17,6 +17,7 @@ from app.api.groups import router as groups_router
 from app.api.categories import router as categories_router
 from app.api.purchase_preview import router as purchase_preview_router
 from app.api.purchase_questions import router as purchase_questions_router
+from app.api.told_purchases import router as told_purchases_router
 from app.api.category_groups import router as category_groups_router
 from app.api.connections import router as connections_router
 from app.api.custom_auth import router as custom_auth_router
@@ -369,6 +370,7 @@ app.include_router(
 app.include_router(categories_router)
 app.include_router(purchase_questions_router)
 app.include_router(purchase_preview_router)
+app.include_router(told_purchases_router)
 app.include_router(category_groups_router)
 app.include_router(rules_router)
 app.include_router(reconciliation_router)

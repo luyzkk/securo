@@ -115,6 +115,7 @@ from app.services.payee_service import (
     get_or_create_payee,
     parse_sync_tax_id,
 )
+from app.services.told_purchase_service import TOLD_KEY, find_for_charge
 from app.services.transaction_match_service import find_unique_transaction_match
 from app.services.workspace_status_service import (
     SUSPENDED_DETAIL,
@@ -3739,7 +3740,7 @@ SYNC_NOTES_KEY = "securo_sync_notes"
 _SECURO_RAW_KEYS = frozenset(
     {
         ACCOUNT_READ_KEY, ADOPTED_MANUAL_KEY, SYNC_CATEGORY_KEY, SYNC_NOTES_KEY,
-        SYNC_PAYEE_KEY, USER_EDITED_KEY,
+        SYNC_PAYEE_KEY, TOLD_KEY, USER_EDITED_KEY,
     }
 )
 
@@ -4503,6 +4504,46 @@ _EB_SURE_FEED_DAYS = 88
 def _mark_adopted_manual(tx: Transaction) -> None:
     raw = tx.raw_data if isinstance(tx.raw_data, dict) else {}
     tx.raw_data = {**raw, ADOPTED_MANUAL_KEY: True}
+
+
+async def _adopt_told_purchase(
+    session: AsyncSession,
+    told: Transaction,
+    txn_data,
+    account: Account,
+    bills_by_external_id: dict[str, CreditCardBill],
+    *,
+    account_currency: str,
+    user_currency: str,
+) -> None:
+    """Join the bank's charge to a purchase the person told (ADR 9004).
+
+    What the purchase was stays as they said it; what was charged, when and on
+    which bill is the bank's."""
+    _merge_sync_metadata(told, txn_data)
+    told.source = "sync"
+    told.status = txn_data.status
+    told.is_paid = True
+    _mark_adopted_manual(told)
+    told.date = txn_data.date
+    if txn_data.installment_purchase_date is not None:
+        told.installment_purchase_date = txn_data.installment_purchase_date
+    if txn_data.installment_total_amount is not None:
+        told.installment_total_amount = txn_data.installment_total_amount
+    apply_effective_date(told, account)
+    _relink_bill(told, txn_data, account, bills_by_external_id)
+    if _same_cents(told.amount, txn_data.amount):
+        return
+    price = told.amount
+    told.amount = txn_data.amount
+    told.amount_primary_typed = None
+    told.amount_primary_typed_currency = None
+    await _stamp_synced_primary_amount(
+        session, told.user_id, told,
+        _bank_converted_amount(txn_data, account_currency, user_currency),
+        txn_data.amount_in_account_currency, restamp_account=True,
+    )
+    await category_line_service.rescale_lines(session, told, price)
 
 
 def _record_sync_category(tx: Transaction) -> None:
@@ -6469,6 +6510,21 @@ async def _sync_connection(
                     # branch covers re-bucketing if the bank moved a tx to
                     # a different bill (e.g. a chargeback).
                     _relink_bill(existing_tx, txn_data, account, bills_by_external_id)
+                    continue
+
+                # A purchase the person told us about (ADR 9004) is this
+                # charge whatever its text says, so it goes before the match
+                # by text.
+                told = await find_for_charge(session, account, txn_data, transactions_data)
+                if told is not None:
+                    if told.is_ignored:
+                        continue
+                    await _adopt_told_purchase(
+                        session, told, txn_data, account, bills_by_external_id,
+                        account_currency=acc_data.currency or user_currency,
+                        user_currency=user_currency,
+                    )
+                    merged_count += 1
                     continue
 
                 # Pass 2: Fuzzy match against manual transactions

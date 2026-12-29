@@ -1,22 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { PurchasePriceFields } from '@/components/purchase-price-fields'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDateLocale, useDisplayLocale } from '@/hooks/use-display-locale'
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { getAccountName, sortAccountsByDisplayName } from '@/lib/account-utils'
 import { accounts as accountsApi, dashboard } from '@/lib/api'
-import { formatCurrency, parseAmountInput } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
 import { monthLabel } from '@/lib/month-utils'
+import { readPurchasePrice } from '@/lib/purchase-price'
 import { cn } from '@/lib/utils'
 import type { PurchasePreview, PurchasePreviewRequest } from '@/types'
 
 const PAID_NOW = 'now'
-const MAX_INSTALLMENTS = 360
 
 /** What a purchase would leave in each month, before making it (ADR 9003). Nothing is saved. */
 export function PurchasePreviewDialog({ open, onOpenChange, currency }: {
@@ -55,9 +55,8 @@ function PurchasePreviewForm({ currency }: { currency: string }) {
     enabled: asked !== null,
   })
 
-  const price = (parseAmountInput(amount, locale) ?? 0).toFixed(2)
-  const count = Number(installments)
-  const ready = Number(price) > 0 && Number.isInteger(count) && count >= 1 && count <= MAX_INSTALLMENTS && payment !== ''
+  const { price, count, valid } = readPurchasePrice(amount, installments, locale)
+  const ready = valid && payment !== ''
 
   // An answer on screen is always for the purchase typed above it.
   const change = (set: (value: string) => void) => (event: { target: { value: string } }) => {
@@ -75,33 +74,13 @@ function PurchasePreviewForm({ currency }: { currency: string }) {
   return (
     <div className="space-y-4">
       <form onSubmit={see} className="space-y-4">
-        <div className="grid grid-cols-[1fr_7rem] gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="purchase-preview-amount">{`${t('purchasePreview.amount')} (${currency})`}</Label>
-            <Input
-              id="purchase-preview-amount"
-              inputMode="decimal"
-              autoComplete="off"
-              value={amount}
-              onChange={change(setAmount)}
-              aria-describedby="purchase-preview-amount-hint"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="purchase-preview-installments">{t('purchasePreview.installments')}</Label>
-            <Input
-              id="purchase-preview-installments"
-              type="number"
-              min={1}
-              max={MAX_INSTALLMENTS}
-              value={installments}
-              onChange={change(setInstallments)}
-            />
-          </div>
-          <p id="purchase-preview-amount-hint" className="col-span-2 -mt-1 text-xs text-muted-foreground">
-            {t('purchasePreview.amountHint')}
-          </p>
-        </div>
+        <PurchasePriceFields
+          currency={currency}
+          amount={amount}
+          installments={installments}
+          onAmount={change(setAmount)}
+          onInstallments={change(setInstallments)}
+        />
         <div className="space-y-2">
           <Label htmlFor="purchase-preview-payment">{t('purchasePreview.payment')}</Label>
           <select

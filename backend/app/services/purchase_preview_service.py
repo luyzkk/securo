@@ -14,6 +14,7 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_today
+from app.core.money import split_price
 from app.models.account import Account
 from app.services import account_service, admin_service, month_leftover_service
 from app.services.credit_card_service import compute_effective_date
@@ -46,19 +47,13 @@ class PurchasePreview:
     later_cost: Decimal
 
 
-def _installments(amount: Decimal, count: int) -> list[Decimal]:
-    """Equal parts that add up to the price: the first ones take the spare cents."""
-    cents, spare = divmod(int(amount * 100), count)
-    return [Decimal(cents + (index < spare)) / 100 for index in range(count)]
-
-
 def _cost_by_month(
     amount: Decimal, installments: int, card: Optional[Account]
 ) -> dict[date, Decimal]:
     today = app_today()
     on = today
     costs: dict[date, Decimal] = {}
-    for part in _installments(amount, installments):
+    for part in split_price(amount, installments):
         paid = compute_effective_date(on, card.statement_close_day, card.payment_due_day) if card else on
         month = paid.replace(day=1)
         costs[month] = costs.get(month, Decimal(0)) + part

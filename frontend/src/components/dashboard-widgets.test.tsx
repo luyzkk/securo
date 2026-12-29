@@ -18,6 +18,7 @@ import {
   type DashboardScope,
 } from '@/components/dashboard-widgets'
 import { AssistantContext } from '@/contexts/assistant-context'
+import { WorkspaceContext } from '@/contexts/workspace-context'
 import { formatCurrency } from '@/lib/format'
 import { renderWithProviders, t } from '@/test/utils'
 import { pluginWidgetEntries } from '@/lib/library'
@@ -27,6 +28,9 @@ const api = vi.hoisted(() => ({
   dashboard: { summary: vi.fn(), spendingByCategory: vi.fn(), projectedTransactions: vi.fn() },
   budgets: { comparison: vi.fn() },
   accounts: { list: vi.fn() },
+  categories: { list: vi.fn() },
+  categoryGroups: { list: vi.fn() },
+  toldPurchases: { list: vi.fn() },
   invoices: { summary: vi.fn() },
   invoiceSchedules: { summary: vi.fn() },
   transactions: { list: vi.fn(), flaggedSummary: vi.fn() },
@@ -166,6 +170,30 @@ describe('MonthLeftoverWidget', () => {
     renderWithProviders(<MonthLeftoverWidget scope={{ ...PAST, activeAccountIds: ['a'] }} />)
     await screen.findAllByText(usd(600))
     expect(screen.queryByRole('button', { name: t('purchasePreview.open') })).not.toBeInTheDocument()
+  })
+
+  it('lets who can write tell a purchase', async () => {
+    const asMember = (canWrite: boolean) => (
+      <WorkspaceContext.Provider
+        value={{
+          current: null, workspaces: [], isLoading: false, loadFailed: false, role: null, canManage: false, canWrite,
+          enabledModules: [], hasModule: () => true,
+          switchWorkspace: async () => {}, refresh: async () => {},
+        }}
+      >
+        <MonthLeftoverWidget scope={PAST} />
+      </WorkspaceContext.Provider>
+    )
+    api.dashboard.summary.mockResolvedValue(expected(1000, 400))
+    for (const list of [api.accounts.list, api.categories.list, api.categoryGroups.list, api.toldPurchases.list]) list.mockResolvedValue([])
+    const { unmount } = renderWithProviders(asMember(false))
+    await screen.findByRole('button', { name: t('purchasePreview.open') })
+    expect(screen.queryByRole('button', { name: t('toldPurchases.open') })).not.toBeInTheDocument()
+    unmount()
+
+    const { user } = renderWithProviders(asMember(true))
+    await user.click(await screen.findByRole('button', { name: t('toldPurchases.open') }))
+    expect(await screen.findByRole('dialog', { name: t('toldPurchases.open') })).toBeInTheDocument()
   })
 
   it('says when the month is expected to end short', async () => {
