@@ -690,7 +690,7 @@ async def _check_purchase_questions(session: AsyncSession, workspace: Workspace)
                 {
                     "transaction_id": str(row.id),
                     "name": row.description,
-                    "date": row.date.isoformat(),
+                    "date": purchase_question_service.bought_on(row).isoformat(),
                     "amount": str(row.amount),
                     "currency": row.currency,
                     "installments": row.total_installments or 1,

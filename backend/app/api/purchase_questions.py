@@ -32,7 +32,7 @@ async def _read(session: AsyncSession, workspace_id: uuid.UUID) -> PurchaseQuest
             PurchaseQuestionRead(
                 transaction_id=row.id,
                 description=row.description,
-                date=row.date,
+                date=questions.bought_on(row),
                 amount=row.amount,
                 currency=row.currency,
                 installments=row.total_installments or 1,

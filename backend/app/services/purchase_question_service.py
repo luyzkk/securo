@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_today
@@ -85,21 +85,23 @@ async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transa
         select(Transaction)
         .where(
             *_unidentified(workspace_id, chosen),
-            Transaction.date >= chosen.since,
+            func.coalesce(Transaction.installment_purchase_date, Transaction.date) >= chosen.since,
             Transaction.date <= app_today(),
             or_(
                 Transaction.installment_number.is_(None),
                 Transaction.installment_number == 1,
-                and_(
-                    Transaction.installment_purchase_date >= chosen.since,
-                    Transaction.installment_purchase_date < Transaction.date,
-                ),
+                Transaction.installment_purchase_date < Transaction.date,
             ),
         )
         .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id)
     )
     found = list(rows.scalars())
     return [row for row in found if not any(_is_later_installment(row, other) for other in found)]
+
+
+def bought_on(purchase: Transaction) -> date:
+    """The day the person remembers: an installment may be billed months later."""
+    return purchase.installment_purchase_date or purchase.date
 
 
 async def answer(

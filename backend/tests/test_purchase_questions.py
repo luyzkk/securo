@@ -121,8 +121,12 @@ async def test_a_new_purchase_is_told_once_with_its_amount_and_day(
         {"has_category_lines": True},
         {"date": app_today() + timedelta(days=5)},
         {"installment_number": 2, "total_installments": 3},
+        {
+            "installment_number": 1, "total_installments": 3,
+            "installment_purchase_date": app_today() - timedelta(days=9),
+        },
     ],
-    ids=["money in", "ignored", "transfer", "split by category", "dated ahead", "later installment"],
+    ids=["money in", "ignored", "transfer", "split by category", "dated ahead", "later installment", "bought before, billed now"],
 )
 async def test_leaves_out_what_is_not_a_new_purchase(
     session: AsyncSession, test_workspace, test_account, asking, extra
@@ -201,7 +205,12 @@ async def test_an_installment_that_arrives_after_the_answer_is_asked_about(
         for number in (2, 3)
     ]
 
-    assert [row.id for row in await purchase_question_service.waiting(session, test_workspace.id)] == [second.id]
+    [item] = (await client.get(URL, headers=auth_headers)).json()["items"]
+    await notification_service.evaluate_workspace(session, test_workspace.id)
+    [notice] = await _told(session)
+    assert item["transaction_id"] == notice.data["transaction_id"] == str(second.id)
+    # The day the person remembers, not the day this installment is billed.
+    assert item["date"] == notice.data["date"] == bought.isoformat()
     url = f"{URL}/{second.id}/answer"
     response = await client.post(url, json={"category_id": str(groceries.id)}, headers=auth_headers)
     assert response.json() == {"changed": 2}
