@@ -1946,6 +1946,26 @@
     "activeHint": "Regra ativa. Clique para desativar",
     "inactiveHint": "Regra desativada. Clique para ativar"
   },
+  "purchasePreview": {
+    "open": "Vou comprar isso",
+    "description": "Veja quanto sobraria em cada mês antes de comprar. Nada é gravado.",
+    "amount": "Valor total",
+    "amountHint": "Se for parcelar, inclua os juros.",
+    "installments": "Parcelas",
+    "payment": "Como você vai pagar",
+    "choosePayment": "Escolha",
+    "payNow": "Pix, débito ou dinheiro",
+    "see": "Ver quanto sobra",
+    "month": "Mês",
+    "before": "Sem a compra",
+    "after": "Com a compra",
+    "fits": "Cabe: o mês mais apertado seria {{month}}, com {{amount}} de sobra.",
+    "short": "{{month}} ficaria {{amount}} no negativo.",
+    "noIncome": "Nenhuma receita prevista",
+    "later": "Depois disso, ainda faltaria pagar {{amount}}, até {{month}}.",
+    "basis": "Conta só o que já está previsto: receitas, contas fixas e compras já registradas.",
+    "failed": "Não foi possível calcular. Tente de novo."
+  },
   "purchaseQuestions": {
     "title": "O que foram estas compras?",
     "hint": "O banco não informou. Escolha uma categoria para cada uma.",

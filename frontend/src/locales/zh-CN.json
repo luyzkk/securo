@@ -1940,6 +1940,26 @@
     "activeHint": "规则已启用。点击停用",
     "inactiveHint": "规则已停用。点击启用"
   },
+  "purchasePreview": {
+    "open": "我能买这个吗？",
+    "description": "购买前查看每个月会剩多少。不会保存任何内容。",
+    "amount": "总价",
+    "amountHint": "如果分期付款，请计入利息。",
+    "installments": "期数",
+    "payment": "付款方式",
+    "choosePayment": "请选择",
+    "payNow": "现金、借记卡或转账",
+    "see": "查看剩余",
+    "month": "月份",
+    "before": "不购买",
+    "after": "购买后",
+    "fits": "可以购买：最紧张的月份是{{month}}，剩余{{amount}}。",
+    "short": "{{month}}将缺少{{amount}}。",
+    "noIncome": "没有预期收入",
+    "later": "之后到{{month}}为止还需支付{{amount}}。",
+    "basis": "只计算已预期的项目：收入、固定支出和目前已记录的购买。",
+    "failed": "无法计算，请重试。"
+  },
   "purchaseQuestions": {
     "title": "这些消费是什么？",
     "hint": "银行没有说明。请为每一笔选择分类。",

@@ -1941,6 +1941,26 @@
     "activeHint": "Regel aktiv. Klicken zum Deaktivieren",
     "inactiveHint": "Regel inaktiv. Klicken zum Aktivieren"
   },
+  "purchasePreview": {
+    "open": "Kann ich das kaufen?",
+    "description": "Sehen Sie vor dem Kauf, was in jedem Monat übrig bliebe. Nichts wird gespeichert.",
+    "amount": "Gesamtpreis",
+    "amountHint": "Bei Ratenzahlung die Zinsen einrechnen.",
+    "installments": "Raten",
+    "payment": "Zahlungsart",
+    "choosePayment": "Auswählen",
+    "payNow": "Bar, Lastschrift oder Überweisung",
+    "see": "Zeigen, was übrig bleibt",
+    "month": "Monat",
+    "before": "Ohne Kauf",
+    "after": "Mit Kauf",
+    "fits": "Es passt: Der knappste Monat wäre {{month}}, mit {{amount}} übrig.",
+    "short": "{{month}} würde mit {{amount}} im Minus enden.",
+    "noIncome": "Keine Einnahmen erwartet",
+    "later": "Danach wären noch {{amount}} zu zahlen, bis {{month}}.",
+    "basis": "Zählt nur, was bereits erwartet wird: Einnahmen, Fixkosten und bisher erfasste Käufe.",
+    "failed": "Berechnung nicht möglich. Versuchen Sie es erneut."
+  },
   "purchaseQuestions": {
     "title": "Was waren diese Einkäufe?",
     "hint": "Die Bank hat es nicht angegeben. Wähle für jeden eine Kategorie.",

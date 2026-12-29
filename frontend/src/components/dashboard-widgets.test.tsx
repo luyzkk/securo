@@ -154,6 +154,20 @@ describe('MonthLeftoverWidget', () => {
     expect(screen.getByRole('link', { name: 'May 2026' })).toHaveAttribute('href', '/?month=2026-05')
   })
 
+  it('opens the preview of a purchase, except inside a collection', async () => {
+    api.dashboard.summary.mockResolvedValue(expected(1000, 400))
+    api.accounts.list.mockResolvedValue([])
+    const { user, unmount } = renderWithProviders(<MonthLeftoverWidget scope={PAST} />)
+    await user.click(await screen.findByRole('button', { name: t('purchasePreview.open') }))
+    expect(await screen.findByRole('dialog', { name: t('purchasePreview.open') })).toBeInTheDocument()
+    unmount()
+
+    // Its months would not be the ones on this card.
+    renderWithProviders(<MonthLeftoverWidget scope={{ ...PAST, activeAccountIds: ['a'] }} />)
+    await screen.findAllByText(usd(600))
+    expect(screen.queryByRole('button', { name: t('purchasePreview.open') })).not.toBeInTheDocument()
+  })
+
   it('says when the month is expected to end short', async () => {
     api.dashboard.summary.mockResolvedValue(expected(1000, 1250))
     renderWithProviders(<MonthLeftoverWidget scope={PAST} />)

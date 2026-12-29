@@ -1942,6 +1942,26 @@
     "activeHint": "Regel actief. Klik om uit te zetten",
     "inactiveHint": "Regel inactief. Klik om aan te zetten"
   },
+  "purchasePreview": {
+    "open": "Kan ik dit kopen?",
+    "description": "Zie wat er elke maand overblijft voordat je koopt. Er wordt niets opgeslagen.",
+    "amount": "Totaalprijs",
+    "amountHint": "Betaal je in termijnen, tel dan de rente mee.",
+    "installments": "Termijnen",
+    "payment": "Hoe je zou betalen",
+    "choosePayment": "Kies",
+    "payNow": "Contant, pin of overschrijving",
+    "see": "Bekijk wat overblijft",
+    "month": "Maand",
+    "before": "Zonder aankoop",
+    "after": "Met aankoop",
+    "fits": "Het past: de krapste maand zou {{month}} zijn, met {{amount}} over.",
+    "short": "{{month}} zou {{amount}} tekortkomen.",
+    "noIncome": "Geen inkomsten verwacht",
+    "later": "Daarna moet er nog {{amount}} betaald worden, tot {{month}}.",
+    "basis": "Telt alleen wat al verwacht wordt: inkomsten, vaste lasten en aankopen tot nu toe.",
+    "failed": "Berekenen is mislukt. Probeer het opnieuw."
+  },
   "purchaseQuestions": {
     "title": "Wat waren deze aankopen?",
     "hint": "De bank heeft het niet vermeld. Kies voor elke aankoop een categorie.",

@@ -1940,6 +1940,26 @@
     "activeHint": "Active rule. Click to turn it off",
     "inactiveHint": "Inactive rule. Click to turn it on"
   },
+  "purchasePreview": {
+    "open": "Can I buy this?",
+    "description": "See what each month would have left before you buy. Nothing is saved.",
+    "amount": "Total price",
+    "amountHint": "If you pay in installments, include the interest.",
+    "installments": "Installments",
+    "payment": "How you would pay",
+    "choosePayment": "Choose",
+    "payNow": "Cash, debit or bank transfer",
+    "see": "See what is left",
+    "month": "Month",
+    "before": "Without it",
+    "after": "With it",
+    "fits": "It fits: the tightest month would be {{month}}, with {{amount}} left.",
+    "short": "{{month}} would end {{amount}} short.",
+    "noIncome": "No income expected",
+    "later": "After that, {{amount}} would still be left to pay, until {{month}}.",
+    "basis": "Counts only what is already expected: income, fixed bills and purchases recorded so far.",
+    "failed": "Couldn't work it out. Try again."
+  },
   "purchaseQuestions": {
     "title": "What were these purchases?",
     "hint": "The bank did not say. Pick a category for each one.",

@@ -1946,6 +1946,26 @@
     "activeHint": "Regola attiva. Fai clic per disattivarla",
     "inactiveHint": "Regola inattiva. Fai clic per attivarla"
   },
+  "purchasePreview": {
+    "open": "Posso comprarlo?",
+    "description": "Guarda quanto resterebbe ogni mese prima di comprare. Non viene salvato nulla.",
+    "amount": "Prezzo totale",
+    "amountHint": "Se paghi a rate, includi gli interessi.",
+    "installments": "Rate",
+    "payment": "Come pagheresti",
+    "choosePayment": "Scegli",
+    "payNow": "Contanti, addebito o bonifico",
+    "see": "Vedi quanto resta",
+    "month": "Mese",
+    "before": "Senza l'acquisto",
+    "after": "Con l'acquisto",
+    "fits": "Ci sta: il mese più stretto sarebbe {{month}}, con {{amount}} di avanzo.",
+    "short": "{{month}} finirebbe in negativo di {{amount}}.",
+    "noIncome": "Nessuna entrata prevista",
+    "later": "Dopo resterebbero ancora {{amount}} da pagare, fino a {{month}}.",
+    "basis": "Conta solo ciò che è già previsto: entrate, spese fisse e acquisti registrati finora.",
+    "failed": "Calcolo non riuscito. Riprova."
+  },
   "purchaseQuestions": {
     "title": "Che cos'erano questi acquisti?",
     "hint": "La banca non l'ha indicato. Scegli una categoria per ciascuno.",

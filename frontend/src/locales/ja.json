@@ -1940,6 +1940,26 @@
     "activeHint": "ルールは有効です。クリックで無効にします",
     "inactiveHint": "ルールは無効です。クリックで有効にします"
   },
+  "purchasePreview": {
+    "open": "これは買える？",
+    "description": "購入前に、各月にいくら残るかを確認できます。何も保存されません。",
+    "amount": "合計金額",
+    "amountHint": "分割払いの場合は利息を含めてください。",
+    "installments": "支払回数",
+    "payment": "支払い方法",
+    "choosePayment": "選択",
+    "payNow": "現金、デビット、振込",
+    "see": "残りを見る",
+    "month": "月",
+    "before": "購入しない場合",
+    "after": "購入した場合",
+    "fits": "購入できます。最も厳しいのは{{month}}で、残りは{{amount}}です。",
+    "short": "{{month}}は{{amount}}不足します。",
+    "noIncome": "収入の予定なし",
+    "later": "その後も{{month}}までに{{amount}}の支払いが残ります。",
+    "basis": "すでに予定されている収入、固定費、記録済みの購入だけを計算します。",
+    "failed": "計算できませんでした。もう一度お試しください。"
+  },
   "purchaseQuestions": {
     "title": "これらの購入は何でしたか？",
     "hint": "銀行の明細に記載がありません。それぞれのカテゴリを選んでください。",

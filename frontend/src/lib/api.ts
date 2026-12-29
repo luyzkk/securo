@@ -161,6 +161,8 @@ import type {
   DocumentKind,
   DocumentReceiptTransaction,
   PortfolioInvestedPoint,
+  PurchasePreview,
+  PurchasePreviewRequest,
 } from '@/types'
 
 const api = axios.create({
@@ -1755,6 +1757,8 @@ export const onboarding = {
 }
 
 export const dashboard = {
+  purchasePreview: async (purchase: PurchasePreviewRequest): Promise<PurchasePreview> =>
+    (await api.get('/purchase-preview', { params: purchase })).data,
   gettingStarted: async (): Promise<GettingStartedProgress> => {
     const { data } = await api.get('/dashboard/getting-started')
     return data

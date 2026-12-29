@@ -2044,6 +2044,26 @@
     "activeHint": "Pravidlo je aktívne. Kliknutím ho vypnete",
     "inactiveHint": "Pravidlo je neaktívne. Kliknutím ho zapnete"
   },
+  "purchasePreview": {
+    "open": "Môžem si to kúpiť?",
+    "description": "Pozrite sa pred nákupom, koľko by v každom mesiaci zostalo. Nič sa neukladá.",
+    "amount": "Celková cena",
+    "amountHint": "Pri platbe na splátky pripočítajte úroky.",
+    "installments": "Splátky",
+    "payment": "Spôsob platby",
+    "choosePayment": "Vyberte",
+    "payNow": "Hotovosť, debetná karta alebo prevod",
+    "see": "Zobraziť, čo zostane",
+    "month": "Mesiac",
+    "before": "Bez nákupu",
+    "after": "S nákupom",
+    "fits": "Zmestí sa: najtesnejší mesiac by bol {{month}}, zostalo by {{amount}}.",
+    "short": "{{month}}: chýbalo by {{amount}}.",
+    "noIncome": "Žiadne očakávané príjmy",
+    "later": "Potom by zostávalo doplatiť {{amount}}, do: {{month}}.",
+    "basis": "Počíta len to, čo sa už očakáva: príjmy, pevné výdavky a doteraz zapísané nákupy.",
+    "failed": "Výpočet sa nepodaril. Skúste to znova."
+  },
   "purchaseQuestions": {
     "title": "Čo boli tieto nákupy?",
     "hint": "Banka to neuviedla. Vyberte pre každý kategóriu.",

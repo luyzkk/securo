@@ -3200,3 +3200,18 @@ export interface AppNotificationList {
   total: number
   unread_count: number
 }
+
+export interface PurchasePreviewRequest {
+  amount: string
+  installments: number
+  /** The card it goes on; without one it is paid today. */
+  account_id?: string
+}
+
+export interface PurchasePreview {
+  currency: string
+  months: { month: string; before: string; cost: string; after: string; has_income: boolean }[]
+  last_month: string
+  /** Still to pay after the months listed, up to `last_month`. */
+  later_cost: string
+}

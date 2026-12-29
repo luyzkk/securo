@@ -2023,6 +2023,26 @@
     "activeHint": "Reguła aktywna. Kliknij, aby ją wyłączyć",
     "inactiveHint": "Reguła nieaktywna. Kliknij, aby ją włączyć"
   },
+  "purchasePreview": {
+    "open": "Czy mogę to kupić?",
+    "description": "Zobacz przed zakupem, ile zostałoby w każdym miesiącu. Nic nie jest zapisywane.",
+    "amount": "Cena całkowita",
+    "amountHint": "Przy płatności w ratach dolicz odsetki.",
+    "installments": "Raty",
+    "payment": "Sposób płatności",
+    "choosePayment": "Wybierz",
+    "payNow": "Gotówka, karta debetowa lub przelew",
+    "see": "Zobacz, ile zostanie",
+    "month": "Miesiąc",
+    "before": "Bez zakupu",
+    "after": "Z zakupem",
+    "fits": "Zmieści się: najtrudniejszy miesiąc to {{month}}, zostałoby {{amount}}.",
+    "short": "{{month}}: zabrakłoby {{amount}}.",
+    "noIncome": "Brak oczekiwanych przychodów",
+    "later": "Potem do zapłaty zostałoby jeszcze {{amount}}, do: {{month}}.",
+    "basis": "Liczy tylko to, co już przewidziane: przychody, stałe opłaty i zapisane dotąd zakupy.",
+    "failed": "Nie udało się obliczyć. Spróbuj ponownie."
+  },
   "purchaseQuestions": {
     "title": "Czym były te zakupy?",
     "hint": "Bank tego nie podał. Wybierz kategorię dla każdego z nich.",

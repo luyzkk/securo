@@ -1940,6 +1940,26 @@
     "activeHint": "A szabály aktív. Kattints a kikapcsoláshoz",
     "inactiveHint": "A szabály inaktív. Kattints a bekapcsoláshoz"
   },
+  "purchasePreview": {
+    "open": "Megvehetem ezt?",
+    "description": "Nézze meg vásárlás előtt, mennyi maradna az egyes hónapokban. Semmi sem kerül mentésre.",
+    "amount": "Teljes ár",
+    "amountHint": "Részletfizetésnél számolja bele a kamatot.",
+    "installments": "Részletek",
+    "payment": "Fizetési mód",
+    "choosePayment": "Válasszon",
+    "payNow": "Készpénz, bankkártya vagy átutalás",
+    "see": "Mennyi marad?",
+    "month": "Hónap",
+    "before": "A vásárlás nélkül",
+    "after": "A vásárlással",
+    "fits": "Belefér: a legszűkebb hónap {{month}} lenne, {{amount}} maradna.",
+    "short": "{{month}}: {{amount}} hiányozna.",
+    "noIncome": "Nincs várható bevétel",
+    "later": "Ezután még {{amount}} maradna kifizetni, eddig: {{month}}.",
+    "basis": "Csak a már várható tételeket számolja: bevételek, állandó kiadások és az eddig rögzített vásárlások.",
+    "failed": "A számítás nem sikerült. Próbálja újra."
+  },
   "purchaseQuestions": {
     "title": "Mik voltak ezek a vásárlások?",
     "hint": "A bank nem közölte. Válasszon mindegyikhez kategóriát.",

@@ -1946,6 +1946,26 @@
     "activeHint": "Règle active. Cliquez pour la désactiver",
     "inactiveHint": "Règle inactive. Cliquez pour l'activer"
   },
+  "purchasePreview": {
+    "open": "Puis-je acheter ceci ?",
+    "description": "Voyez ce qu'il resterait chaque mois avant d'acheter. Rien n'est enregistré.",
+    "amount": "Prix total",
+    "amountHint": "Si vous payez en plusieurs fois, incluez les intérêts.",
+    "installments": "Mensualités",
+    "payment": "Mode de paiement",
+    "choosePayment": "Choisir",
+    "payNow": "Espèces, débit ou virement",
+    "see": "Voir ce qu'il reste",
+    "month": "Mois",
+    "before": "Sans l'achat",
+    "after": "Avec l'achat",
+    "fits": "Ça passe : le mois le plus serré serait {{month}}, avec {{amount}} de reste.",
+    "short": "{{month}} finirait avec {{amount}} de déficit.",
+    "noIncome": "Aucun revenu prévu",
+    "later": "Ensuite, il resterait encore {{amount}} à payer, jusqu'en {{month}}.",
+    "basis": "Ne compte que ce qui est déjà prévu : revenus, charges fixes et achats déjà enregistrés.",
+    "failed": "Calcul impossible. Réessayez."
+  },
   "purchaseQuestions": {
     "title": "À quoi correspondent ces achats ?",
     "hint": "La banque ne l'a pas indiqué. Choisissez une catégorie pour chacun.",

@@ -1946,6 +1946,26 @@
     "activeHint": "Regla activa. Haz clic para desactivarla",
     "inactiveHint": "Regla inactiva. Haz clic para activarla"
   },
+  "purchasePreview": {
+    "open": "¿Puedo comprar esto?",
+    "description": "Mira cuánto quedaría cada mes antes de comprar. No se guarda nada.",
+    "amount": "Precio total",
+    "amountHint": "Si pagas a plazos, incluye los intereses.",
+    "installments": "Cuotas",
+    "payment": "Cómo pagarías",
+    "choosePayment": "Elige",
+    "payNow": "Efectivo, débito o transferencia",
+    "see": "Ver cuánto queda",
+    "month": "Mes",
+    "before": "Sin la compra",
+    "after": "Con la compra",
+    "fits": "Cabe: el mes más ajustado sería {{month}}, con {{amount}} de sobra.",
+    "short": "{{month}} quedaría {{amount}} en negativo.",
+    "noIncome": "Sin ingresos previstos",
+    "later": "Después aún quedarían por pagar {{amount}}, hasta {{month}}.",
+    "basis": "Solo cuenta lo ya previsto: ingresos, gastos fijos y compras registradas hasta ahora.",
+    "failed": "No se pudo calcular. Inténtalo de nuevo."
+  },
   "purchaseQuestions": {
     "title": "¿Qué fueron estas compras?",
     "hint": "El banco no lo indicó. Elige una categoría para cada una.",

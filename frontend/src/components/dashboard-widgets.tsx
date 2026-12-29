@@ -17,6 +17,7 @@ import { useAssistant } from '@/contexts/assistant-context'
 import { useHasModule } from '@/contexts/workspace-context'
 import { AccountIcon } from '@/components/account-icon'
 import { CategoryIcon } from '@/components/category-icon'
+import { PurchasePreviewDialog } from '@/components/purchase-preview-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -307,6 +308,7 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
   const locale = useDisplayLocale()
   const dateLocale = useDateLocale()
   const { mask } = usePrivacyMode()
+  const [previewing, setPreviewing] = useState(false)
   const ahead = [shiftMonth(scope.month, 1), shiftMonth(scope.month, 2)]
   const { data: summary, isLoading, isError, refetch } = useSummary(scope)
   const next = useSummary(scope, ahead[0])
@@ -314,6 +316,8 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
   const income = expectedIncomeOf(summary)
   const expenses = expectedExpensesOf(summary)
   const leftover = income - expenses
+  // The preview answers for every account, so it would not match a collection's months.
+  const inCollection = scope.activeAccountIds !== null || scope.activeWalletIds !== null
   const money = (value: number) => mask(formatCurrency(value, scope.currency, locale))
   const later = [next, after].map((query, index) => ({
     month: ahead[index],
@@ -371,6 +375,14 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
               </li>
             ))}
           </ul>
+          {!inCollection && (
+            <>
+              <Button variant="outline" size="sm" className="w-full" onClick={() => setPreviewing(true)}>
+                {t('purchasePreview.open')}
+              </Button>
+              <PurchasePreviewDialog open={previewing} onOpenChange={setPreviewing} />
+            </>
+          )}
         </div>
       )}
     </WidgetCard>
