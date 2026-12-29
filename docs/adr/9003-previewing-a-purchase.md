@@ -17,7 +17,7 @@ Recording the purchase as pending and deleting it afterwards was considered and 
 - **An installment falls where the real one would.** With `credit_card_accounting_mode` set to `accrual` and a credit card, `compute_effective_date` gives the month its bill is paid; otherwise it is the installment's own date. The test creates the same purchase with `create_installment_series` and requires every month to end where the preview said.
 - **The price is typed whole, interest included, in the display currency.** Wallets and shops show the final total before charging, and guessing a rate would make the number wrong. There is no exchange rate to resolve.
 - **Route**: `GET /api/purchase-preview` (`amount`, `installments`, `account_id`). Without `account_id` the purchase is paid today. It only reads, so a viewer may ask. It is closed to access tokens (ADR 0012).
-- **Twelve months are listed** (`MONTHS_SHOWN`): each is a whole dashboard summary, about a quarter of a second on a year of real data. What is still to pay after them comes as `later_cost` and `last_month`.
+- **Twelve months are listed** (`MONTHS_SHOWN`): each is a whole dashboard summary, about a quarter of a second on a year of real data. What is still to pay after them comes as `later_cost` and `last_month`, said right under the verdict, which only speaks for the months listed.
 - **A month without expected income is listed and not judged**, as in ADR 9001: there is no plan for it to be short of.
 - **Screen**: a button on `MonthLeftoverWidget` opens `frontend/src/components/purchase-preview-dialog.tsx`. It is not offered inside a collection, whose months are not the ones previewed. The card has to be chosen each time, because two cards can put the same purchase in different months.
 

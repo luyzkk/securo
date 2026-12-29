@@ -19,7 +19,12 @@ const PAID_NOW = 'now'
 const MAX_INSTALLMENTS = 360
 
 /** What a purchase would leave in each month, before making it (ADR 9003). Nothing is saved. */
-export function PurchasePreviewDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function PurchasePreviewDialog({ open, onOpenChange, currency }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The currency the months are shown in, and so the one the price is read in. */
+  currency: string
+}) {
   const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -28,13 +33,13 @@ export function PurchasePreviewDialog({ open, onOpenChange }: { open: boolean; o
           <DialogTitle>{t('purchasePreview.open')}</DialogTitle>
           <DialogDescription>{t('purchasePreview.description')}</DialogDescription>
         </DialogHeader>
-        <PurchasePreviewForm />
+        <PurchasePreviewForm currency={currency} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function PurchasePreviewForm() {
+function PurchasePreviewForm({ currency }: { currency: string }) {
   const { t } = useTranslation()
   const locale = useDisplayLocale()
   const [amount, setAmount] = useState('')
@@ -42,8 +47,8 @@ function PurchasePreviewForm() {
   const [payment, setPayment] = useState('')
   const [asked, setAsked] = useState<PurchasePreviewRequest | null>(null)
 
-  const { data: accountList = [] } = useQuery({ queryKey: ['accounts'], queryFn: () => accountsApi.list() })
-  const cards = sortAccountsByDisplayName(accountList.filter((account) => account.type === 'credit_card'))
+  const accountList = useQuery({ queryKey: ['accounts'], queryFn: () => accountsApi.list() })
+  const cards = sortAccountsByDisplayName((accountList.data ?? []).filter((account) => account.type === 'credit_card'))
   const answer = useQuery({
     queryKey: ['dashboard', 'purchase-preview', asked],
     queryFn: asked ? () => dashboard.purchasePreview(asked) : undefined,
@@ -72,7 +77,7 @@ function PurchasePreviewForm() {
       <form onSubmit={see} className="space-y-4">
         <div className="grid grid-cols-[1fr_7rem] gap-3">
           <div className="space-y-2">
-            <Label htmlFor="purchase-preview-amount">{t('purchasePreview.amount')}</Label>
+            <Label htmlFor="purchase-preview-amount">{`${t('purchasePreview.amount')} (${currency})`}</Label>
             <Input
               id="purchase-preview-amount"
               inputMode="decimal"
@@ -101,9 +106,11 @@ function PurchasePreviewForm() {
           <Label htmlFor="purchase-preview-payment">{t('purchasePreview.payment')}</Label>
           <select
             id="purchase-preview-payment"
-            className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card h-9 focus:outline-none focus-visible:ring-ring/30 focus-visible:ring-[2px]"
+            className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card h-9 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-ring/30 focus-visible:ring-[2px]"
             value={payment}
             onChange={change(setPayment)}
+            // Without the cards, a card purchase would be answered as paid today.
+            disabled={!accountList.data}
           >
             <option value="" disabled>{t('purchasePreview.choosePayment')}</option>
             {cards.map((card) => (
@@ -111,6 +118,12 @@ function PurchasePreviewForm() {
             ))}
             <option value={PAID_NOW}>{t('purchasePreview.payNow')}</option>
           </select>
+          {accountList.isError && !accountList.data && (
+            <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+              {t('widgets.loadFailed')}
+              <Button type="button" variant="outline" size="sm" onClick={() => void accountList.refetch()}>{t('common.retry')}</Button>
+            </div>
+          )}
         </div>
         <Button type="submit" className="w-full" disabled={!ready || answer.isFetching}>{t('purchasePreview.see')}</Button>
       </form>
@@ -142,12 +155,17 @@ function Answer({ preview }: { preview: PurchasePreview }) {
     <div className="space-y-3 border-t border-border pt-4">
       <p role="status" className={cn('text-sm font-semibold first-letter:uppercase', short ? 'text-rose-500' : 'text-foreground')}>
         {tightest === undefined
-          ? t('widgets.monthLeftover.noIncome')
+          ? t('purchasePreview.noIncome')
           : t(short ? 'purchasePreview.short' : 'purchasePreview.fits', {
               month: nameOf(tightest.month),
               amount: money(Math.abs(Number(tightest.after))),
             })}
       </p>
+      {Number(preview.later_cost) > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('purchasePreview.later', { month: nameOf(preview.last_month), amount: money(preview.later_cost) })}
+        </p>
+      )}
       <table className="w-full text-sm">
         <thead className="text-xs text-muted-foreground">
           <tr>
@@ -172,11 +190,6 @@ function Answer({ preview }: { preview: PurchasePreview }) {
           ))}
         </tbody>
       </table>
-      {Number(preview.later_cost) > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t('purchasePreview.later', { month: nameOf(preview.last_month), amount: money(preview.later_cost) })}
-        </p>
-      )}
       <p className="text-xs text-muted-foreground">{t('purchasePreview.basis')}</p>
     </div>
   )

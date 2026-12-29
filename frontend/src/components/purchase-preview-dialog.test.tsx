@@ -19,10 +19,14 @@ const preview = (months: ReturnType<typeof month>[], later: { later_cost: string
   currency: 'USD', months, ...later,
 })
 
-const open = () => renderWithProviders(<PurchasePreviewDialog open onOpenChange={() => {}} />)
-const amount = () => screen.getByLabelText(t('purchasePreview.amount'))
+const open = () => renderWithProviders(<PurchasePreviewDialog open onOpenChange={() => {}} currency="USD" />)
+const amount = () => screen.getByLabelText(`${t('purchasePreview.amount')} (USD)`)
 const installments = () => screen.getByLabelText(t('purchasePreview.installments'))
 const payment = () => screen.getByLabelText(t('purchasePreview.payment'))
+const pay = async (user: ReturnType<typeof open>['user'], value: string) => {
+  await waitFor(() => expect(payment()).toBeEnabled())
+  await user.selectOptions(payment(), value)
+}
 const see = () => screen.getByRole('button', { name: t('purchasePreview.see') })
 
 beforeEach(() => {
@@ -44,7 +48,7 @@ describe('PurchasePreviewDialog', () => {
     await user.clear(installments())
     await user.type(installments(), '3')
     await screen.findByRole('option', { name: 'Blue card' })
-    await user.selectOptions(payment(), 'card-1')
+    await pay(user, 'card-1')
     await user.click(see())
 
     expect(await screen.findByText(t('purchasePreview.fits', { month: 'February 2027', amount: usd(50) }))).toBeInTheDocument()
@@ -61,7 +65,7 @@ describe('PurchasePreviewDialog', () => {
     ]))
     const { user } = open()
     await user.type(amount(), '1200')
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     await user.click(see())
 
     expect(await screen.findByText(t('purchasePreview.short', { month: 'February 2027', amount: usd(300) }))).toBeInTheDocument()
@@ -75,11 +79,32 @@ describe('PurchasePreviewDialog', () => {
     ]))
     const { user } = open()
     await user.type(amount(), '200')
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     await user.click(see())
 
     expect(await screen.findByText(t('purchasePreview.fits', { month: 'January 2027', amount: usd(400) }))).toBeInTheDocument()
     expect(screen.getByText(t('purchasePreview.noIncome'))).toBeInTheDocument()
+  })
+
+  it('judges nothing when no month listed has expected income', async () => {
+    api.dashboard.purchasePreview.mockResolvedValue(preview([month('2027-02-01', '-80.00', '100.00', '-180.00', false)]))
+    const { user } = open()
+    await user.type(amount(), '100')
+    await pay(user, 'now')
+    await user.click(see())
+
+    expect(await screen.findByRole('status')).toHaveTextContent(t('purchasePreview.noIncome'))
+  })
+
+  it('does not pass for having no cards when they fail to load', async () => {
+    api.accounts.list.mockRejectedValueOnce(new Error('500'))
+    const { user } = open()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(payment()).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: t('common.retry') }))
+    expect(await screen.findByRole('option', { name: 'Blue card' })).toBeInTheDocument()
+    expect(payment()).toBeEnabled()
   })
 
   it('says what is still to pay after the months listed', async () => {
@@ -88,7 +113,7 @@ describe('PurchasePreviewDialog', () => {
     )
     const { user } = open()
     await user.type(amount(), '1400')
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     await user.click(see())
 
     expect(await screen.findByText(t('purchasePreview.later', { month: 'February 2028', amount: usd(200) }))).toBeInTheDocument()
@@ -99,7 +124,7 @@ describe('PurchasePreviewDialog', () => {
     expect(see()).toBeDisabled()
     await user.type(amount(), '10')
     expect(see()).toBeDisabled()
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     expect(see()).toBeEnabled()
     await user.clear(installments())
     expect(see()).toBeDisabled()
@@ -108,7 +133,7 @@ describe('PurchasePreviewDialog', () => {
   it('takes the answer away when the purchase changes, so it never answers another one', async () => {
     const { user } = open()
     await user.type(amount(), '200')
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     await user.click(see())
     await screen.findByRole('table')
     await user.type(amount(), '0')
@@ -121,7 +146,7 @@ describe('PurchasePreviewDialog', () => {
     api.dashboard.purchasePreview.mockRejectedValueOnce(new Error('500'))
     const { user } = open()
     await user.type(amount(), '200')
-    await user.selectOptions(payment(), 'now')
+    await pay(user, 'now')
     await user.click(see())
     expect(await screen.findByRole('alert')).toHaveTextContent(t('purchasePreview.failed'))
 

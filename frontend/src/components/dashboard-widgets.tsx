@@ -380,7 +380,7 @@ export function MonthLeftoverWidget({ scope }: { scope: DashboardScope }) {
               <Button variant="outline" size="sm" className="w-full" onClick={() => setPreviewing(true)}>
                 {t('purchasePreview.open')}
               </Button>
-              <PurchasePreviewDialog open={previewing} onOpenChange={setPreviewing} />
+              <PurchasePreviewDialog open={previewing} onOpenChange={setPreviewing} currency={scope.currency} />
             </>
           )}
         </div>

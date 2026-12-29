@@ -117,8 +117,8 @@ async def test_installments_after_a_year_are_counted_without_their_months(
         (date(2026, 1, 25), 26, 2, [date(2026, 2, 1), date(2026, 3, 1)]),
         # Without its days a card reports a purchase on its own date.
         (date(2026, 1, 25), None, None, [date(2026, 1, 1), date(2026, 2, 1)]),
-        # February ends before the 31st, and March still has its own installment.
-        (date(2026, 1, 31), None, None, [date(2026, 1, 1), date(2026, 2, 1)]),
+        # February ends before the 31st, and March's installment is back on it, past the close.
+        (date(2026, 1, 31), 30, 5, [date(2026, 3, 1), date(2026, 4, 1), date(2026, 5, 1)]),
     ],
 )
 async def test_each_installment_falls_in_the_month_its_bill_is_paid(
@@ -129,7 +129,7 @@ async def test_each_installment_falls_in_the_month_its_bill_is_paid(
     monkeypatch.setattr(purchase_preview_service, "app_today", lambda: today)
 
     preview = await purchase_preview_service.preview(
-        session, test_workspace.id, test_user.id, Decimal("80"), 2, card.id
+        session, test_workspace.id, test_user.id, Decimal("80"), len(months), card.id
     )
 
     assert [item.before.month for item in preview.months] == months
