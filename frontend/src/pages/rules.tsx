@@ -36,6 +36,9 @@ import { CategorySuggestionsQueue } from '@/components/category-suggestions-queu
 import { useCategorySuggestions } from '@/hooks/use-category-suggestions'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
 import { ReconciliationRules } from '@/components/reconciliation-rules'
+import { PurchaseQuestionsQueue } from '@/components/purchase-questions-queue'
+import { PurchaseQuestionsRow } from '@/components/purchase-questions-row'
+import { usePurchaseQuestions } from '@/hooks/use-purchase-questions'
 import { ReconciliationQueue } from '@/components/reconciliation-queue'
 import { ReconciliationHistory } from '@/components/reconciliation-history'
 import { Segmented } from '@/components/invoice-ui'
@@ -425,7 +428,8 @@ export default function RulesPage() {
   // Everything waiting for a person counts, whatever proposed it: a rule's
   // match or an agent's category (ADR 0076).
   const { suggestions: categorySuggestions } = useCategorySuggestions()
-  const waitingCount = (pending?.length ?? 0) + categorySuggestions.length
+  const { questions: purchaseQuestions } = usePurchaseQuestions()
+  const waitingCount = (pending?.length ?? 0) + categorySuggestions.length + purchaseQuestions.length
 
   return (
     <div>
@@ -473,6 +477,7 @@ export default function RulesPage() {
 
       {tab === 'queue' && (
         <>
+          <PurchaseQuestionsQueue canWrite={canWrite} />
           <CategorySuggestionsQueue canWrite={canWrite} />
           <ReconciliationQueue canWrite={canWrite} />
         </>
@@ -740,6 +745,7 @@ export default function RulesPage() {
         {/* The rules' "else": what happens when none of them matched. */}
         {/* Hidden on a managed instance, where the operator sets it. */}
         {categoryFallbackConfigurable && <CategoryFallbackRow canWrite={canWrite} />}
+        {canWrite && <PurchaseQuestionsRow />}
       </SectionCard>
 
       {/* Matching rules below categorization rules, because they are the

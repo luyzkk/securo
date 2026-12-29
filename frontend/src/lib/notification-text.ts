@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ArchiveX, CalendarClock, CalendarX, CalendarX2, Flag, Gauge, HandCoins, Link2, PiggyBank, ReceiptText, Repeat, Sparkles, TrendingDown, Unplug, Users, type LucideIcon } from 'lucide-react'
+import { ArchiveX, CalendarClock, CalendarX, CalendarX2, Flag, Gauge, HandCoins, Link2, MessageCircleQuestion, PiggyBank, ReceiptText, Repeat, Sparkles, TrendingDown, Unplug, Users, type LucideIcon } from 'lucide-react'
 import { forwardArrow } from '@/lib/format'
 import type { AppNotification, AppNotificationKind, QuotaCounterExcess } from '@/types'
 
@@ -19,6 +19,7 @@ export const NOTIFICATION_ICONS: Record<AppNotificationKind, LucideIcon> = {
   agent_routine: CalendarClock,
   recurring_detected: Repeat,
   month_overspent: TrendingDown,
+  purchase_unidentified: MessageCircleQuestion,
 }
 
 /** One line per limit the account is above: where it stands and how many to remove to fit. */
@@ -29,6 +30,11 @@ export function quotaExcessLines(
   return counters
     .filter((c) => c.excess > 0)
     .map((c) => t(`quota.counter.${c.counter}`, { current: c.current, maximum: c.maximum ?? 0, excess: c.excess }))
+}
+
+/** An amount as it was bought: `3x $33.34` in installments, the amount alone at once. */
+export function inInstallments(amount: string, installments: number): string {
+  return installments > 1 ? `${installments}x ${amount}` : amount
 }
 
 /** Whether this bundle has the words and the icon of a kind. */
@@ -166,6 +172,15 @@ export function describeNotification(
         }),
       }
     }
+    case 'purchase_unidentified': {
+      const { data } = item
+      return {
+        title: t('notifications.purchase.title', {
+          amount: inInstallments(money(data.amount, data.currency), data.installments),
+        }),
+        detail: `${date(data.date)} · ${data.name}`,
+      }
+    }
     // A kind newer than this bundle: said without its words, so the rest still shows.
     default:
       return { title: t('notifications.title'), detail: '' }
@@ -185,6 +200,7 @@ export function notificationTarget(item: AppNotification): string {
       return '/transactions?flagged=overdue'
     case 'reconciliation_pending':
     case 'category_suggestions':
+    case 'purchase_unidentified':
       return '/rules?tab=queue'
     case 'invoice_overdue':
       return `/invoices/${item.data.invoice_id}`

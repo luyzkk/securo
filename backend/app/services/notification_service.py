@@ -61,6 +61,7 @@ ACCOUNT_CLOSING: NotificationKind = "account_closing"
 AGENT_ROUTINE: NotificationKind = "agent_routine"
 RECURRING_DETECTED: NotificationKind = "recurring_detected"
 MONTH_OVERSPENT: NotificationKind = "month_overspent"
+PURCHASE_UNIDENTIFIED: NotificationKind = "purchase_unidentified"
 
 #: Kinds that only inform: told once, where it happens, and done once read.
 _EVENTS: tuple[NotificationKind, ...] = (
@@ -105,6 +106,8 @@ _KINDS: dict[NotificationKind, _Kind] = {
     RECURRING_DETECTED: _Kind(ModuleId.RECURRING),
     # A month expected to spend more than comes in: about the money, like budgets.
     MONTH_OVERSPENT: _Kind(writers=False),
+    # A purchase the bank does not name, answered in the rules' waiting list (ADR 9002).
+    PURCHASE_UNIDENTIFIED: _Kind(ModuleId.RULES),
 }
 
 #: Failures only the person can end; the others may pass on their own, so they
@@ -671,6 +674,45 @@ async def _check_month_leftover(session: AsyncSession, workspace: Workspace) -> 
                     )
                 )
     await _reconcile(session, workspace.id, MONTH_OVERSPENT, wanted)
+
+
+# --- Purchases to identify (ADR 9002) ----------------------------------------
+
+
+async def _check_purchase_questions(session: AsyncSession, workspace: Workspace) -> None:
+    from app.services import purchase_question_service
+
+    found: list[tuple[str, dict[str, Any]]] = []
+    if _has(workspace, PURCHASE_UNIDENTIFIED):
+        found = [
+            (
+                str(row.id),
+                {
+                    "transaction_id": str(row.id),
+                    "name": row.description,
+                    "date": row.date.isoformat(),
+                    "amount": str(row.amount),
+                    "currency": row.currency,
+                    "installments": row.total_installments or 1,
+                },
+            )
+            for row in await purchase_question_service.waiting(session, workspace.id)
+        ]
+    await _tell(session, workspace, PURCHASE_UNIDENTIFIED, found)
+
+
+async def purchase_questions_changed(session: AsyncSession, workspace_id: uuid.UUID) -> None:
+    """Follow an answer, or another category chosen, right away. Never fails the caller."""
+    try:
+        workspace = await session.get(Workspace, workspace_id)
+        if workspace is None or workspace_id not in await hold_active(session, [workspace_id]):
+            await session.rollback()
+            return
+        await _check_purchase_questions(session, workspace)
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        logger.exception("Could not update the notifications of purchases to identify")
 
 
 # --- Reminders, matches and invoices ----------------------------------------
@@ -1246,6 +1288,7 @@ _CHECKS = (
     _check_recurring,
     _check_budgets,
     _check_month_leftover,
+    _check_purchase_questions,
     _check_flags,
     _check_reconciliation,
     _check_category_suggestions,

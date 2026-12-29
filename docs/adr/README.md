@@ -18,6 +18,7 @@ This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9
 | ADR | Decision |
 | --- | --- |
 | [9001](9001-month-leftover-and-its-alert.md) | A month's leftover is the dashboard's expected income minus its expected spending, with an alert when it is short |
+| [9002](9002-asking-what-a-purchase-was.md) | A category can mean "to identify": its new purchases are asked about, and the answer is the category they move to |
 
 ## Index
 

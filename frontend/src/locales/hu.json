@@ -1940,6 +1940,18 @@
     "activeHint": "A szabály aktív. Kattints a kikapcsoláshoz",
     "inactiveHint": "A szabály inaktív. Kattints a bekapcsoláshoz"
   },
+  "purchaseQuestions": {
+    "title": "Mik voltak ezek a vásárlások?",
+    "hint": "A bank nem közölte. Válasszon mindegyikhez kategóriát.",
+    "categoryFor": "A(z) {{amount}} összegű vásárlás kategóriája ({{date}})",
+    "pick": "Mi volt ez?",
+    "answered": "Vásárlás azonosítva",
+    "settingTitle": "Kérdezze meg, mi volt a vásárlás",
+    "settingHint": "Az ebbe a kategóriába kerülő minden új vásárlásról kérdés érkezik.",
+    "off": "Ne kérdezzen",
+    "turnOff": "Ne kérdezzen többé",
+    "since": "Kérdések a vásárlásokról {{date}} óta."
+  },
   "categoryFallback": {
     "title": "Ha egyik szabály sem illik",
     "hint": "Mi történik egy tranzakcióval, amelyet a fenti szabályok egyike sem kategorizált.",
@@ -5218,6 +5230,10 @@
         "label": "Felismert ismétlődő tételek",
         "hint": "A tranzakcióid mintái alapján ismétlődő tételek jöttek létre."
       },
+      "purchase_unidentified": {
+        "label": "Azonosítandó vásárlások",
+        "hint": "Egy új vásárlásból nem derül ki, mi volt."
+      },
       "month_overspent": {
         "label": "Mínuszos hónap",
         "hint": "Egy hónapban várhatóan több a kiadás, mint a bevétel."
@@ -5244,6 +5260,9 @@
       "neutral_one": "Mintákat találtunk a tranzakcióidban, és létrehoztunk {{count}} ismétlődő tételt.",
       "neutral_other": "Mintákat találtunk a tranzakcióidban, és létrehoztunk {{count}} ismétlődő tételt.",
       "detail": "Ha valamelyik nem igazán ismétlődő, törölheted."
+    },
+    "purchase": {
+      "title": "Mi volt ez a(z) {{amount}} összegű vásárlás?"
     },
     "monthOverspent": {
       "title": "{{month}}: {{amount}} hiányzik",

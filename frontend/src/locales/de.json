@@ -1941,6 +1941,18 @@
     "activeHint": "Regel aktiv. Klicken zum Deaktivieren",
     "inactiveHint": "Regel inaktiv. Klicken zum Aktivieren"
   },
+  "purchaseQuestions": {
+    "title": "Was waren diese Einkäufe?",
+    "hint": "Die Bank hat es nicht angegeben. Wähle für jeden eine Kategorie.",
+    "categoryFor": "Kategorie für den Einkauf über {{amount}} am {{date}}",
+    "pick": "Was war es?",
+    "answered": "Einkauf zugeordnet",
+    "settingTitle": "Nachfragen, was ein Einkauf war",
+    "settingHint": "Zu jedem neuen Einkauf in dieser Kategorie wird nachgefragt.",
+    "off": "Nicht fragen",
+    "turnOff": "Nicht mehr fragen",
+    "since": "Fragt nach Einkäufen seit dem {{date}}."
+  },
   "categoryFallback": {
     "title": "Wenn keine Regel greift",
     "hint": "Was mit einer Transaktion passiert, die keine der Regeln oben kategorisiert hat.",
@@ -5219,6 +5231,10 @@
         "label": "Erkannte wiederkehrende Einträge",
         "hint": "Aus Mustern in deinen Transaktionen wurden wiederkehrende Einträge erstellt."
       },
+      "purchase_unidentified": {
+        "label": "Zu klärende Einkäufe",
+        "hint": "Ein neuer Einkauf verrät nicht, was es war."
+      },
       "month_overspent": {
         "label": "Monat im Minus",
         "hint": "Ein Monat gibt voraussichtlich mehr aus, als hereinkommt."
@@ -5245,6 +5261,9 @@
       "neutral_one": "Wir haben Muster in deinen Transaktionen gefunden und {{count}} wiederkehrenden Eintrag erstellt.",
       "neutral_other": "Wir haben Muster in deinen Transaktionen gefunden und {{count}} wiederkehrende Einträge erstellt.",
       "detail": "Wenn einer davon nicht wirklich wiederkehrend ist, kannst du ihn löschen."
+    },
+    "purchase": {
+      "title": "Was war dieser Einkauf über {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}}: Es fehlen {{amount}}",

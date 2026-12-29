@@ -2060,6 +2060,18 @@
     "activeHint": "Pravidlo je aktivní. Kliknutím ho vypnete",
     "inactiveHint": "Pravidlo je neaktivní. Kliknutím ho zapnete"
   },
+  "purchaseQuestions": {
+    "title": "Co byly tyto nákupy?",
+    "hint": "Banka to neuvedla. Vyberte pro každý kategorii.",
+    "categoryFor": "Kategorie nákupu za {{amount}} ze dne {{date}}",
+    "pick": "Co to bylo?",
+    "answered": "Nákup určen",
+    "settingTitle": "Ptát se, co byl nákup",
+    "settingHint": "Na každý nový nákup v této kategorii se objeví otázka.",
+    "off": "Neptat se",
+    "turnOff": "Přestat se ptát",
+    "since": "Ptá se na nákupy od {{date}}."
+  },
   "categoryFallback": {
     "title": "Když žádné pravidlo neodpovídá",
     "hint": "Co se stane s transakcí, kterou žádné z pravidel výše nezařadilo.",
@@ -5430,6 +5442,10 @@
         "label": "Rozpoznané opakované položky",
         "hint": "Z opakujících se vzorů ve vašich transakcích byly vytvořeny opakované položky."
       },
+      "purchase_unidentified": {
+        "label": "Nákupy k určení",
+        "hint": "Nový nákup neříká, co to bylo."
+      },
       "month_overspent": {
         "label": "Měsíc v minusu",
         "hint": "V některém měsíci se očekávají vyšší výdaje než příjmy."
@@ -5460,6 +5476,9 @@
       "neutral_many": "Našli jsme ve vašich transakcích vzory a vytvořili {{count}} opakované položky.",
       "neutral_other": "Našli jsme ve vašich transakcích vzory a vytvořili {{count}} opakovaných položek.",
       "detail": "Pokud některá z nich ve skutečnosti opakovaná není, můžete ji smazat."
+    },
+    "purchase": {
+      "title": "Co byl tento nákup za {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}}: chybí {{amount}}",

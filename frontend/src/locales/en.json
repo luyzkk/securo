@@ -1940,6 +1940,18 @@
     "activeHint": "Active rule. Click to turn it off",
     "inactiveHint": "Inactive rule. Click to turn it on"
   },
+  "purchaseQuestions": {
+    "title": "What were these purchases?",
+    "hint": "The bank did not say. Pick a category for each one.",
+    "categoryFor": "Category for the {{amount}} purchase on {{date}}",
+    "pick": "What was it?",
+    "answered": "Purchase identified",
+    "settingTitle": "Ask me what a purchase was",
+    "settingHint": "New purchases that land in this category are asked about, one by one.",
+    "off": "Don't ask",
+    "turnOff": "Stop asking",
+    "since": "Asking about purchases since {{date}}."
+  },
   "categoryFallback": {
     "title": "When no rule matches",
     "hint": "What happens to a transaction none of the rules above categorized.",
@@ -5218,6 +5230,10 @@
         "label": "Detected recurring",
         "hint": "Recurring items were created from patterns in your transactions."
       },
+      "purchase_unidentified": {
+        "label": "Purchases to identify",
+        "hint": "A new purchase does not say what it was."
+      },
       "month_overspent": {
         "label": "Month in the red",
         "hint": "A month is expected to spend more than comes in."
@@ -5244,6 +5260,9 @@
       "neutral_one": "We found patterns in your transactions and created 1 recurring item.",
       "neutral_other": "We found patterns in your transactions and created {{count}} recurring items.",
       "detail": "If any of them isn't really recurring, you can delete it."
+    },
+    "purchase": {
+      "title": "What was this {{amount}} purchase?"
     },
     "monthOverspent": {
       "title": "{{month}} is {{amount}} short",

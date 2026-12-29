@@ -1945,6 +1945,18 @@
     "activeHint": "Regra ativa. Clique para desativar",
     "inactiveHint": "Regra desativada. Clique para ativar"
   },
+  "purchaseQuestions": {
+    "title": "O que foram estas compras?",
+    "hint": "O banco não indicou. Escolha uma categoria para cada uma.",
+    "categoryFor": "Categoria da compra de {{amount}} em {{date}}",
+    "pick": "O que foi?",
+    "answered": "Compra identificada",
+    "settingTitle": "Perguntar o que foi a compra",
+    "settingHint": "Cada compra nova que ficar nesta categoria torna-se uma pergunta.",
+    "off": "Não perguntar",
+    "turnOff": "Deixar de perguntar",
+    "since": "A perguntar sobre compras desde {{date}}."
+  },
   "categoryFallback": {
     "title": "Quando nenhuma regra se aplicar",
     "hint": "O que acontece a uma transação que nenhuma regra acima categorizou.",
@@ -5232,6 +5244,10 @@
         "label": "Recorrências detetadas",
         "hint": "Foram criadas recorrências a partir de padrões nas suas transações."
       },
+      "purchase_unidentified": {
+        "label": "Compras a identificar",
+        "hint": "Uma compra nova não diz o que foi."
+      },
       "month_overspent": {
         "label": "Mês no negativo",
         "hint": "Um mês deverá gastar mais do que entra."
@@ -5260,6 +5276,9 @@
       "neutral_many": "Encontrámos padrões nas suas transações e criámos {{count}} recorrências.",
       "neutral_other": "Encontrámos padrões nas suas transações e criámos {{count}} recorrências.",
       "detail": "Se alguma não for realmente recorrente, pode eliminá-la."
+    },
+    "purchase": {
+      "title": "O que foi esta compra de {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}} está {{amount}} no negativo",

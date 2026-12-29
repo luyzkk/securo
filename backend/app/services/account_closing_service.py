@@ -32,7 +32,12 @@ from app.models.transaction_attachment import TransactionAttachment
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.providers import get_storage_provider
-from app.services import backup_service, invoice_logo_service, user_removal_service
+from app.services import (
+    backup_service,
+    invoice_logo_service,
+    purchase_question_service,
+    user_removal_service,
+)
 from app.services.connection_service import DISCONNECTED_STATUS
 from app.services.operator_account_service import OPERATOR_ACTOR
 
@@ -315,7 +320,10 @@ async def close(
     if doomed:
         await session.execute(
             delete(AppSetting).where(
-                AppSetting.key.in_([backup_service._config_key(w) for w in doomed])
+                AppSetting.key.in_(
+                    [backup_service._config_key(w) for w in doomed]
+                    + [purchase_question_service.setting_key(w) for w in doomed]
+                )
             )
         )
     # The owners and managers of the person's workspaces keep reading it after

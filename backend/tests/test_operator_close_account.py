@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.models.access_token import AccessToken
 from app.models.account import Account
 from app.models.admin_access_log import AdminAccessLog, AdminAccessLogViewer
+from app.models.app_settings import AppSetting
 from app.models.bank_connection import BankConnection
 from app.models.invoice import Invoice, InvoiceSettings
 from app.models.notification import Notification
@@ -32,6 +33,7 @@ from app.services import (
     backup_service,
     invoice_logo_service,
     notification_service,
+    purchase_question_service,
     user_removal_service,
 )
 from app.services.workspace_status_service import CLOSING_DETAIL
@@ -804,3 +806,16 @@ async def test_stored_backups_of_the_deleted_workspaces_go_too(
     assert resp.status_code == 200, resp.text
     assert resp.json()["backups_removed"] == 1
     assert list(backup_dir.glob("*.zip")) == []
+
+
+async def test_the_purchase_questions_of_the_deleted_workspaces_go_too(
+    managed, operator, client: AsyncClient, session: AsyncSession, test_user: User, test_workspace, test_categories
+):
+    await purchase_question_service.choose(session, test_workspace.id, test_categories[0].id)
+
+    await _schedule(client, operator, test_user.id, app_today())
+    resp = await client.post(_close(test_user.id), json={"reason": "x"}, headers=operator)
+
+    assert resp.status_code == 200, resp.text
+    left = select(func.count()).where(AppSetting.key.startswith("purchase_questions:"))
+    assert await session.scalar(left) == 0

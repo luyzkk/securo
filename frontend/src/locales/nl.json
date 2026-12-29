@@ -1942,6 +1942,18 @@
     "activeHint": "Regel actief. Klik om uit te zetten",
     "inactiveHint": "Regel inactief. Klik om aan te zetten"
   },
+  "purchaseQuestions": {
+    "title": "Wat waren deze aankopen?",
+    "hint": "De bank heeft het niet vermeld. Kies voor elke aankoop een categorie.",
+    "categoryFor": "Categorie voor de aankoop van {{amount}} op {{date}}",
+    "pick": "Wat was het?",
+    "answered": "Aankoop herkend",
+    "settingTitle": "Vraag me wat een aankoop was",
+    "settingHint": "Over elke nieuwe aankoop in deze categorie wordt een vraag gesteld.",
+    "off": "Niet vragen",
+    "turnOff": "Stop met vragen",
+    "since": "Vraagt naar aankopen sinds {{date}}."
+  },
   "categoryFallback": {
     "title": "Als geen regel overeenkomt",
     "hint": "Wat er gebeurt met een transactie die geen van de regels hierboven heeft gecategoriseerd.",
@@ -5220,6 +5232,10 @@
         "label": "Gedetecteerde terugkerende posten",
         "hint": "Er zijn terugkerende posten gemaakt op basis van patronen in je transacties."
       },
+      "purchase_unidentified": {
+        "label": "Aankopen om te herkennen",
+        "hint": "Een nieuwe aankoop zegt niet wat het was."
+      },
       "month_overspent": {
         "label": "Maand in het rood",
         "hint": "Een maand geeft naar verwachting meer uit dan er binnenkomt."
@@ -5246,6 +5262,9 @@
       "neutral_one": "We vonden patronen in je transacties en maakten {{count}} terugkerende post aan.",
       "neutral_other": "We vonden patronen in je transacties en maakten {{count}} terugkerende posten aan.",
       "detail": "Is er een niet echt terugkerend, dan kun je die verwijderen."
+    },
+    "purchase": {
+      "title": "Wat was deze aankoop van {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}} komt {{amount}} tekort",

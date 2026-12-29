@@ -1940,6 +1940,18 @@
     "activeHint": "ルールは有効です。クリックで無効にします",
     "inactiveHint": "ルールは無効です。クリックで有効にします"
   },
+  "purchaseQuestions": {
+    "title": "これらの購入は何でしたか？",
+    "hint": "銀行の明細に記載がありません。それぞれのカテゴリを選んでください。",
+    "categoryFor": "{{date}}の{{amount}}の購入のカテゴリ",
+    "pick": "何でしたか？",
+    "answered": "購入の内容を登録しました",
+    "settingTitle": "購入の内容を確認する",
+    "settingHint": "このカテゴリに入った新しい購入について、1件ずつ質問します。",
+    "off": "質問しない",
+    "turnOff": "質問をやめる",
+    "since": "{{date}}以降の購入について質問しています。"
+  },
   "categoryFallback": {
     "title": "どのルールにも一致しないとき",
     "hint": "上のどのルールでも分類されなかった取引の扱い。",
@@ -5218,6 +5230,10 @@
         "label": "検出された定期項目",
         "hint": "取引のパターンから定期項目が作成されました。"
       },
+      "purchase_unidentified": {
+        "label": "確認が必要な購入",
+        "hint": "新しい購入の内容がわかりません。"
+      },
       "month_overspent": {
         "label": "赤字の月",
         "hint": "収入より支出が多くなる見込みの月があります。"
@@ -5244,6 +5260,9 @@
       "neutral_one": "取引のパターンが見つかり、定期項目を{{count}}件作成しました。",
       "neutral_other": "取引のパターンが見つかり、定期項目を{{count}}件作成しました。",
       "detail": "実際には定期的でないものがあれば、削除できます。"
+    },
+    "purchase": {
+      "title": "この{{amount}}の購入は何でしたか？"
     },
     "monthOverspent": {
       "title": "{{month}}は{{amount}}不足しています",

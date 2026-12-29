@@ -2023,6 +2023,18 @@
     "activeHint": "Reguła aktywna. Kliknij, aby ją wyłączyć",
     "inactiveHint": "Reguła nieaktywna. Kliknij, aby ją włączyć"
   },
+  "purchaseQuestions": {
+    "title": "Czym były te zakupy?",
+    "hint": "Bank tego nie podał. Wybierz kategorię dla każdego z nich.",
+    "categoryFor": "Kategoria zakupu za {{amount}} z dnia {{date}}",
+    "pick": "Co to było?",
+    "answered": "Zakup rozpoznany",
+    "settingTitle": "Pytaj mnie, czym był zakup",
+    "settingHint": "O każdy nowy zakup w tej kategorii pojawi się pytanie.",
+    "off": "Nie pytaj",
+    "turnOff": "Przestań pytać",
+    "since": "Pytania o zakupy od {{date}}."
+  },
   "categoryFallback": {
     "title": "Gdy żadna reguła nie pasuje",
     "hint": "Co dzieje się z transakcją, której żadna z powyższych reguł nie skategoryzowała.",
@@ -5380,6 +5392,10 @@
         "label": "Wykryte pozycje cykliczne",
         "hint": "Na podstawie wzorców w Twoich transakcjach utworzono pozycje cykliczne."
       },
+      "purchase_unidentified": {
+        "label": "Zakupy do rozpoznania",
+        "hint": "Nowy zakup nie mówi, czym był."
+      },
       "month_overspent": {
         "label": "Miesiąc na minusie",
         "hint": "W miesiącu przewidziano większe wydatki niż przychody."
@@ -5410,6 +5426,9 @@
       "neutral_many": "Znaleźliśmy wzorce w Twoich transakcjach i utworzyliśmy {{count}} pozycji cyklicznych.",
       "neutral_other": "Znaleźliśmy wzorce w Twoich transakcjach i utworzyliśmy {{count}} pozycji cyklicznej.",
       "detail": "Jeśli któraś z nich nie jest naprawdę cykliczna, możesz ją usunąć."
+    },
+    "purchase": {
+      "title": "Czym był ten zakup za {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}}: brakuje {{amount}}",

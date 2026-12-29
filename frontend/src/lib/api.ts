@@ -2758,6 +2758,29 @@ export const categoryFallback = {
     (await api.get(`/category-fallback/suggestions/${transactionId}/similar`)).data,
 }
 
+// Asking what a purchase was (ADR 9002).
+export interface PurchaseQuestions {
+  /** The category whose new purchases are asked about, or null when it asks nothing. */
+  category_id: string | null
+  since: string | null
+  items: {
+    transaction_id: string
+    description: string
+    date: string
+    amount: string
+    currency: string
+    installments: number
+  }[]
+}
+
+export const purchaseQuestions = {
+  get: async (): Promise<PurchaseQuestions> => (await api.get('/purchase-questions')).data,
+  choose: async (categoryId: string | null): Promise<PurchaseQuestions> =>
+    (await api.put('/purchase-questions', { category_id: categoryId })).data,
+  answer: async (transactionId: string, categoryId: string): Promise<{ changed: number }> =>
+    (await api.post(`/purchase-questions/${transactionId}/answer`, { category_id: categoryId })).data,
+}
+
 // Document reading -- only reachable when info.features.document_ai === true.
 export const documentAi = {
   status: async (): Promise<DocumentAiStatus> => {

@@ -1946,6 +1946,18 @@
     "activeHint": "Regola attiva. Fai clic per disattivarla",
     "inactiveHint": "Regola inattiva. Fai clic per attivarla"
   },
+  "purchaseQuestions": {
+    "title": "Che cos'erano questi acquisti?",
+    "hint": "La banca non l'ha indicato. Scegli una categoria per ciascuno.",
+    "categoryFor": "Categoria dell'acquisto da {{amount}} del {{date}}",
+    "pick": "Che cos'era?",
+    "answered": "Acquisto identificato",
+    "settingTitle": "Chiedimi che cos'era un acquisto",
+    "settingHint": "Ogni nuovo acquisto che finisce in questa categoria diventa una domanda.",
+    "off": "Non chiedere",
+    "turnOff": "Smetti di chiedere",
+    "since": "Domande sugli acquisti dal {{date}}."
+  },
   "categoryFallback": {
     "title": "Quando nessuna regola corrisponde",
     "hint": "Cosa succede a una transazione che nessuna regola sopra ha categorizzato.",
@@ -5233,6 +5245,10 @@
         "label": "Ricorrenze rilevate",
         "hint": "Sono state create ricorrenze a partire da schemi nelle tue transazioni."
       },
+      "purchase_unidentified": {
+        "label": "Acquisti da identificare",
+        "hint": "Un nuovo acquisto non dice che cos'era."
+      },
       "month_overspent": {
         "label": "Mese in rosso",
         "hint": "Un mese dovrebbe spendere più di quanto entra."
@@ -5261,6 +5277,9 @@
       "neutral_many": "Abbiamo trovato schemi nelle tue transazioni e creato {{count}} ricorrenze.",
       "neutral_other": "Abbiamo trovato schemi nelle tue transazioni e creato {{count}} ricorrenze.",
       "detail": "Se qualcuna non è davvero ricorrente, puoi eliminarla."
+    },
+    "purchase": {
+      "title": "Che cos'era questo acquisto da {{amount}}?"
     },
     "monthOverspent": {
       "title": "{{month}}: mancano {{amount}}",

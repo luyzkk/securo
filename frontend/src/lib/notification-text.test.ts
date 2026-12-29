@@ -80,6 +80,47 @@ describe('a month expected to end short', () => {
   })
 })
 
+describe('a purchase to identify (ADR 9002)', () => {
+  const bundles = i18next.createInstance()
+
+  beforeAll(async () => {
+    await bundles.init({
+      lng: 'en',
+      resources: { en: { translation: en }, 'pt-BR': { translation: ptBR } },
+      interpolation: { escapeValue: false },
+    })
+  })
+
+  const item = (installments: number) =>
+    ({
+      id: 'n',
+      notified_at: '2026-12-30T10:00:00Z',
+      read_at: null,
+      resolved_at: null,
+      kind: 'purchase_unidentified',
+      data: {
+        transaction_id: 'tx', name: 'Wallet*Someone', date: '2026-12-30', amount: '33.34', currency: 'BRL', installments,
+      },
+    }) as AppNotification
+
+  it.each([
+    ['en', 1, 'What was this R$33.34 purchase? 2026-12-30 · Wallet*Someone'],
+    ['pt-BR', 3, 'O que foi esta compra de 3x R$33.34? 2026-12-30 · Wallet*Someone'],
+  ])('asks with the amount and the day in %s', (lng, installments, expected) => {
+    const t = bundles.getFixedT(lng) as unknown as TFunction
+    const { title, detail } = describeNotification(item(installments), {
+      t,
+      date: (iso) => iso,
+      money: (amount) => `R$${amount}`,
+    })
+    expect(`${title} ${detail}`).toBe(expected)
+  })
+
+  it('opens the waiting list', () => {
+    expect(notificationTarget(item(1))).toBe('/rules?tab=queue')
+  })
+})
+
 describe('detected recurring records (ADR 0077)', () => {
   const bundles = i18next.createInstance()
 
