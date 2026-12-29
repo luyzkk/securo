@@ -1953,6 +1953,7 @@
     "installments": "Prestações",
     "payment": "Como vai pagar",
     "choosePayment": "Escolha",
+    "cardsFailed": "Não foi possível carregar os seus cartões.",
     "payNow": "Dinheiro, débito ou transferência",
     "see": "Ver quanto sobra",
     "month": "Mês",

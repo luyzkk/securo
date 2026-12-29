@@ -2031,6 +2031,7 @@
     "installments": "Raty",
     "payment": "Sposób płatności",
     "choosePayment": "Wybierz",
+    "cardsFailed": "Nie udało się wczytać Twoich kart.",
     "payNow": "Gotówka, karta debetowa lub przelew",
     "see": "Zobacz, ile zostanie",
     "month": "Miesiąc",

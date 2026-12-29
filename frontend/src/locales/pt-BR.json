@@ -1954,6 +1954,7 @@
     "installments": "Parcelas",
     "payment": "Como você vai pagar",
     "choosePayment": "Escolha",
+    "cardsFailed": "Não foi possível carregar seus cartões.",
     "payNow": "Pix, débito ou dinheiro",
     "see": "Ver quanto sobra",
     "month": "Mês",

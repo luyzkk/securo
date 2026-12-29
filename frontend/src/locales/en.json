@@ -1948,6 +1948,7 @@
     "installments": "Installments",
     "payment": "How you would pay",
     "choosePayment": "Choose",
+    "cardsFailed": "Couldn't load your cards.",
     "payNow": "Cash, debit or bank transfer",
     "see": "See what is left",
     "month": "Month",

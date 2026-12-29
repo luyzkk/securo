@@ -1949,6 +1949,7 @@
     "installments": "Raten",
     "payment": "Zahlungsart",
     "choosePayment": "Auswählen",
+    "cardsFailed": "Ihre Karten konnten nicht geladen werden.",
     "payNow": "Bar, Lastschrift oder Überweisung",
     "see": "Zeigen, was übrig bleibt",
     "month": "Monat",

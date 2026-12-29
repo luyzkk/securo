@@ -1950,6 +1950,7 @@
     "installments": "Termijnen",
     "payment": "Hoe je zou betalen",
     "choosePayment": "Kies",
+    "cardsFailed": "Je kaarten konden niet worden geladen.",
     "payNow": "Contant, pin of overschrijving",
     "see": "Bekijk wat overblijft",
     "month": "Maand",

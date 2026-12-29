@@ -1948,6 +1948,7 @@
     "installments": "Részletek",
     "payment": "Fizetési mód",
     "choosePayment": "Válasszon",
+    "cardsFailed": "Nem sikerült betölteni a kártyáit.",
     "payNow": "Készpénz, bankkártya vagy átutalás",
     "see": "Mennyi marad?",
     "month": "Hónap",

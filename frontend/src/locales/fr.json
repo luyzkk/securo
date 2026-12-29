@@ -1954,6 +1954,7 @@
     "installments": "Mensualités",
     "payment": "Mode de paiement",
     "choosePayment": "Choisir",
+    "cardsFailed": "Impossible de charger vos cartes.",
     "payNow": "Espèces, débit ou virement",
     "see": "Voir ce qu'il reste",
     "month": "Mois",

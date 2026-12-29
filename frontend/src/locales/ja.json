@@ -1948,6 +1948,7 @@
     "installments": "支払回数",
     "payment": "支払い方法",
     "choosePayment": "選択",
+    "cardsFailed": "カードを読み込めませんでした。",
     "payNow": "現金、デビット、振込",
     "see": "残りを見る",
     "month": "月",

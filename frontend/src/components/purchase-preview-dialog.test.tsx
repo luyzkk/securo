@@ -99,7 +99,7 @@ describe('PurchasePreviewDialog', () => {
   it('does not pass for having no cards when they fail to load', async () => {
     api.accounts.list.mockRejectedValueOnce(new Error('500'))
     const { user } = open()
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('purchasePreview.cardsFailed'))
     expect(payment()).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: t('common.retry') }))

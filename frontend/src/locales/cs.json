@@ -2068,6 +2068,7 @@
     "installments": "Splátky",
     "payment": "Způsob platby",
     "choosePayment": "Vyberte",
+    "cardsFailed": "Vaše karty se nepodařilo načíst.",
     "payNow": "Hotovost, debetní karta nebo převod",
     "see": "Zobrazit, co zbude",
     "month": "Měsíc",

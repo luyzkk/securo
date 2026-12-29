@@ -1954,6 +1954,7 @@
     "installments": "Rate",
     "payment": "Come pagheresti",
     "choosePayment": "Scegli",
+    "cardsFailed": "Impossibile caricare le tue carte.",
     "payNow": "Contanti, addebito o bonifico",
     "see": "Vedi quanto resta",
     "month": "Mese",

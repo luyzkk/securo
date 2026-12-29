@@ -1948,6 +1948,7 @@
     "installments": "期数",
     "payment": "付款方式",
     "choosePayment": "请选择",
+    "cardsFailed": "无法加载您的信用卡。",
     "payNow": "现金、借记卡或转账",
     "see": "查看剩余",
     "month": "月份",

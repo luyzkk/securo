@@ -120,7 +120,7 @@ function PurchasePreviewForm({ currency }: { currency: string }) {
           </select>
           {accountList.isError && !accountList.data && (
             <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-              {t('widgets.loadFailed')}
+              {t('purchasePreview.cardsFailed')}
               <Button type="button" variant="outline" size="sm" onClick={() => void accountList.refetch()}>{t('common.retry')}</Button>
             </div>
           )}

@@ -2052,6 +2052,7 @@
     "installments": "Splátky",
     "payment": "Spôsob platby",
     "choosePayment": "Vyberte",
+    "cardsFailed": "Vaše karty sa nepodarilo načítať.",
     "payNow": "Hotovosť, debetná karta alebo prevod",
     "see": "Zobraziť, čo zostane",
     "month": "Mesiac",
