@@ -40,6 +40,15 @@ x-backend-env: &backend-env
   PLUGGY_WEBHOOK_ROTATING: ${PLUGGY_WEBHOOK_ROTATING:-false}
   PLUGGY_WEBHOOK_SECRET: ${PLUGGY_WEBHOOK_SECRET:-}
   PLUGGY_WEBHOOK_SECRET_PREVIOUS: ${PLUGGY_WEBHOOK_SECRET_PREVIOUS:-}
+  # A WhatsApp group as a way in and out (ADR 9008). Off by default.
+  WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+  WHATSAPP_GATEWAY_URL: ${WHATSAPP_GATEWAY_URL:-http://whatsapp:3000}
+  WHATSAPP_GATEWAY_API_KEY: ${WHATSAPP_GATEWAY_API_KEY:-}
+  WHATSAPP_SESSION: ${WHATSAPP_SESSION:-default}
+  WHATSAPP_WEBHOOK_KEY: ${WHATSAPP_WEBHOOK_KEY:-}
+  WHATSAPP_GROUP_ID: ${WHATSAPP_GROUP_ID:-}
+  WHATSAPP_WORKSPACE_ID: ${WHATSAPP_WORKSPACE_ID:-}
+  WHATSAPP_DIGEST_HOURS: ${WHATSAPP_DIGEST_HOURS:-8,20}
   ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
   ENABLE_BANKING_PRIVATE_KEY_FILE: ${ENABLE_BANKING_PRIVATE_KEY_FILE:-/app/secrets/enable_banking_private.pem}
   ENABLE_BANKING_API_URL: ${ENABLE_BANKING_API_URL:-https://api.enablebanking.com}
@@ -383,6 +392,29 @@ services:
     user: "65534:65534"
     restart: unless-stopped
 
+  # WhatsApp gateway (ADR 9008, this fork): only with the `whatsapp` profile
+  # (COMPOSE_PROFILES=whatsapp, with WHATSAPP_ENABLED=true). It holds the
+  # WhatsApp session of one number, as a linked device, and is reached only by
+  # the backend on the internal network: no port is published. It tells the
+  # backend of every message of that number, signed with WHATSAPP_WEBHOOK_KEY;
+  # the backend looks only at the one group it is set to. With no API key set
+  # the gateway makes up its own, which nothing else knows.
+  whatsapp:
+    image: ${WHATSAPP_GATEWAY_IMAGE:-devlikeapro/waha:latest}
+    profiles: [whatsapp]
+    environment:
+      WAHA_API_KEY: ${WHATSAPP_GATEWAY_API_KEY:-}
+      WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_GATEWAY_ENGINE:-GOWS}
+      WHATSAPP_START_SESSION: ${WHATSAPP_SESSION:-default}
+      WHATSAPP_HOOK_URL: http://backend:8000/api/webhooks/whatsapp
+      WHATSAPP_HOOK_EVENTS: message.any
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_WEBHOOK_KEY:-}
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+    volumes:
+      - whatsapp_sessions:/app/.sessions
+    restart: unless-stopped
+
 networks:
   # Declared so podman-compose accepts services that name it alongside `plugins`.
   default: {}
@@ -391,6 +423,7 @@ networks:
 
 volumes:
   plugins:
+  whatsapp_sessions:
   pgdata:
   attachments:
   agent_knowledge:

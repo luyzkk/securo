@@ -150,6 +150,12 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     # Pluggy names (#2210). Mounted when PLUGGY_WEBHOOK_SECRET is set, which
     # the test process does.
     ("POST", "/api/webhooks/pluggy"): "HMAC-signed provider webhook, no user session (#2210)",
+    # The WhatsApp gateway's events (ADR 9008, this fork): no user and no
+    # session, checked by the gateway's HMAC over the raw body. It records a
+    # purchase told in the one group the instance is set to, as the owner of
+    # the one workspace it is set to. Mounted with WHATSAPP_ENABLED, which the
+    # test process sets.
+    ("POST", "/api/webhooks/whatsapp"): "HMAC-signed gateway webhook, no user session (ADR 9008)",
 }
 
 # Gated by the operator's token instead of a user (ADR 0049).
@@ -177,6 +183,7 @@ PUBLIC_ROUTES = {
         "/2fa/verify", "/passkeys/authenticate/options", "/passkeys/authenticate/verify",
         "/passkeys/2fa/options", "/passkeys/2fa/verify", "/api/setup/create-admin",
         "/api/invitations/accept-new", "/api/webhooks/pluggy",
+        "/api/webhooks/whatsapp",
     )
 }
 WORKSPACE_READ_ROUTES = {

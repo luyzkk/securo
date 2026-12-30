@@ -19,6 +19,10 @@ os.environ["SECRET_KEY"] = "synthetic-test-signing-key-not-for-production"
 # process sets one so the route is covered by the write-gate and contract
 # sweeps. tests/test_pluggy_webhook.py checks the app without it.
 os.environ.setdefault("PLUGGY_WEBHOOK_SECRET", "whsec_" + "0" * 64)
+# The WhatsApp group is off unless switched on (ADR 9008): the test process
+# turns it on so its route is covered by the write-gate and contract sweeps.
+# tests/test_whatsapp_group.py checks the app without it.
+os.environ.setdefault("WHATSAPP_ENABLED", "true")
 os.environ["CREDENTIALS_DIRECTORY"] = ""
 
 # pgvector's Vector type only compiles on PostgreSQL. Tests use SQLite, so

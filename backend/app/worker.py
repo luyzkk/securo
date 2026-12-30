@@ -128,3 +128,13 @@ celery_app.conf.include = [
     # Queued after a first sync or an import, only with AGENTS_ENABLED (ADR 0078).
     "app.agents.tasks.first_look",
 ]
+
+if feature_flag("WHATSAPP_ENABLED"):
+    # The month's leftover in the group (ADR 9008): checks every five minutes
+    # whether one of the hours it is due has come, so a gateway that was down
+    # gets it later the same hour.
+    celery_app.conf.beat_schedule["whatsapp-leftover-digest"] = {
+        "task": "app.tasks.whatsapp_tasks.send_leftover_digest",
+        "schedule": 60 * 5,
+    }
+    celery_app.conf.include.append("app.tasks.whatsapp_tasks")

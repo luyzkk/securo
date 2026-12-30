@@ -430,6 +430,13 @@ if settings.pluggy_webhook_enabled:
 
     app.include_router(webhooks_router)
 
+# A WhatsApp group as a way in and out (ADR 9008, this fork): off, nothing of
+# it is imported or mounted (ADR 0004).
+if settings.whatsapp_enabled:
+    from app.api.whatsapp_webhook import router as whatsapp_webhook_router
+
+    app.include_router(whatsapp_webhook_router)
+
 
 # Optional agents/MCP/LLM module — fully gated by AGENTS_ENABLED so users
 # who don't want this feature pay zero cost (no imports, no routes, no

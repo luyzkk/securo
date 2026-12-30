@@ -175,6 +175,22 @@ class Settings(BaseSettings):
     # with the new one at once and never retries a 401, so a signature that
     # doesn't verify answers 503 and comes back once the new secret is in.
     pluggy_webhook_rotating: bool = False
+    # A WhatsApp group as a way in and out (ADR 9008). Off, nothing of it is
+    # imported, mounted or scheduled. On, Securo talks to one group through a
+    # self-hosted gateway (WAHA) that holds the WhatsApp session: it sends the
+    # month's leftover at WHATSAPP_DIGEST_HOURS (the instance's timezone) and
+    # records a purchase someone tells there. The group speaks for one
+    # workspace, as its owner.
+    whatsapp_enabled: bool = False
+    whatsapp_gateway_url: str = ""
+    whatsapp_gateway_api_key: SecretStr = SecretStr("")
+    whatsapp_session: str = "default"
+    # Signs what the gateway sends to /api/webhooks/whatsapp. Empty, every
+    # message is refused.
+    whatsapp_webhook_key: SecretStr = SecretStr("")
+    whatsapp_group_id: str = ""
+    whatsapp_workspace_id: str = ""
+    whatsapp_digest_hours: str = "8,20"
     # Gates the BrasilAPI outbound lookup in _lookup_bank_info (pluggy.py).
     # Off by default: no third-party call happens until a deploy opts in.
     brasilapi_institution_lookup_enabled: bool = False
