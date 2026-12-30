@@ -847,8 +847,12 @@ export default function AccountDetailPage() {
         rangeStart = dates[0]
         rangeEnd = activeBill.due_date < dates[dates.length - 1] ? dates[dates.length - 1] : activeBill.due_date
       } else if (filterFrom && filterTo) {
-        rangeStart = filterFrom
-        rangeEnd = filterTo
+        // The open cycle and one still waiting for its bill also hold purchases
+        // dated outside the window: a postponed one, or an installment dated on
+        // the due day.
+        const dates = [filterFrom, filterTo, ...byDay.keys()].sort()
+        rangeStart = dates[0]
+        rangeEnd = dates[dates.length - 1]
       }
       if (!rangeStart || !rangeEnd) return []
       const series: { label: string; date: string; balance: number }[] = []

@@ -27,7 +27,7 @@ Itaú dates an installment that is still to come on the day its bill is due, not
 
 - The dashboard, the reports and the budgets that count by bill move the purchase to the month it is paid. The total of the open cycle on the card's page includes the postponed purchases until their bill closes, so it can be higher than the month's.
 - A told purchase, and one being previewed (ADR 9003), count on the next bill until the charge comes: nobody asks which bill it goes to.
-- A range of dates picked by hand on that page, and the page of a card the bank sends no bills for, go by the purchase date as before. A postponed purchase is there on the day it was made.
+- A range picked by hand on that page that starts before the newest bill closed, and the page of a card the bank sends no bills for, go by the purchase date as before. A range picked inside the open cycle is part of that cycle: a purchase the bank moved into or out of the cycle is in or out of the range too.
 - A bank that announces no month keeps the cycle's.
 
 ## Enforced by
