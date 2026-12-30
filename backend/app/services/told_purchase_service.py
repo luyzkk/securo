@@ -270,7 +270,7 @@ def _has_fee(account: Account, told: Decimal, charged: Decimal, charge: Transact
 
 def _is_postponed(account: Account, charge: TransactionData | Transaction) -> bool:
     days = (account.statement_close_day, account.payment_due_day)
-    return unbilled_due_date(charge.date, *days, charge.raw_data) > compute_effective_date(charge.date, *days)
+    return unbilled_due_date(charge, *days) > compute_effective_date(charge.date, *days)
 
 
 async def _charges_there(

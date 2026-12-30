@@ -77,8 +77,8 @@ def apply_effective_date(transaction, account, *, bill_due_date: Optional[date] 
        disagree with (issue #92's LucasFidelis suggestion).
     2. `bill_due_date` — bank-truth from Pluggy /bills (passed in by the
        sync layer when a bill is linked).
-    3. The bill the bank announces in `raw_data`, when it is later than the
-       cycle's (ADR 9005).
+    3. What the bank sends before the bill closes: the due day it dates an
+       installment on, or a later month it announces (ADR 9005).
     4. Cycle math from `account.statement_close_day` / `payment_due_day`.
 
     For non-CC accounts, effective_date is always equal to `date`.
@@ -96,10 +96,9 @@ def apply_effective_date(transaction, account, *, bill_due_date: Optional[date] 
             transaction.effective_date = bill_due_date
         else:
             transaction.effective_date = unbilled_due_date(
-                transaction.date,
+                transaction,
                 getattr(account, "statement_close_day", None),
                 getattr(account, "payment_due_day", None),
-                getattr(transaction, "raw_data", None),
             )
     else:
         transaction.effective_date = transaction.date
@@ -118,16 +117,36 @@ def announced_bill_month(raw_data) -> Optional[date]:
         return None
 
 
-def unbilled_due_date(
-    tx_date: date, statement_close_day: Optional[int], payment_due_day: Optional[int], raw_data
-) -> date:
-    """Due date of the bill a purchase no closed bill holds yet will be paid on:
-    its cycle's, or the later one it was postponed to (ADR 9005)."""
-    due = compute_effective_date(tx_date, statement_close_day, payment_due_day)
-    month = announced_bill_month(raw_data)
-    if not statement_close_day or not payment_due_day or month is None or month <= due:
+# A due day on a weekend or a holiday moves to the next business day; Carnival
+# is the longest wait.
+_DUE_DAY_MOVES = timedelta(days=5)
+
+
+def unbilled_due_date(purchase, statement_close_day: Optional[int], payment_due_day: Optional[int]) -> date:
+    """Due date of the bill a purchase no closed bill holds yet will be paid on
+    (ADR 9005): its cycle's, unless the bank dates the installment on the day
+    its bill is due, or announces a later month."""
+    due = compute_effective_date(purchase.date, statement_close_day, payment_due_day)
+    if not statement_close_day or not payment_due_day:
+        return due
+    due = _scheduled_due_date(purchase, statement_close_day, payment_due_day) or due
+    month = announced_bill_month(getattr(purchase, "raw_data", None))
+    if month is None or month <= due:
         return due
     return _clamp_day(month.year, month.month, payment_due_day)
+
+
+def _scheduled_due_date(purchase, statement_close_day: int, payment_due_day: int) -> Optional[date]:
+    """The bill whose turn it is for this installment, when the bank dates the
+    installment on that bill's due day instead of inside its cycle."""
+    number = getattr(purchase, "installment_number", None)
+    bought = getattr(purchase, "installment_purchase_date", None)
+    if not number or bought is None or bought == purchase.date:
+        return None
+    first = compute_effective_date(bought, statement_close_day, payment_due_day)
+    months = first.month - 1 + number - 1
+    due = _clamp_day(first.year + months // 12, months % 12 + 1, payment_due_day)
+    return due if due <= purchase.date <= due + _DUE_DAY_MOVES else None
 
 
 def compute_effective_date(

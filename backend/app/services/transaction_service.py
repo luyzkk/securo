@@ -74,6 +74,7 @@ from app.services import (
 )
 from app.services.account_service import get_account, get_running_balances
 from app.services.primary_restamp_service import typed_primary_amount
+from app.services.bill_placement_service import moved_purchases
 from app.services.credit_card_service import (
     apply_effective_date,
     bill_purchase_window,
@@ -860,16 +861,23 @@ async def get_transactions(
             # Same placement as the bill's totals: an unlinked purchase
             # counts on the bill its cycle closes into, so one made after
             # the close stays off it (internal QA task 801).
-            close_day = (await session.execute(
-                select(Account.statement_close_day)
+            card = (await session.execute(
+                select(Account.id, Account.statement_close_day, Account.payment_due_day)
                 .join(CreditCardBill, CreditCardBill.account_id == Account.id)
                 .where(CreditCardBill.id == bill_id)
-            )).scalar_one_or_none()
+            )).one_or_none()
+            close_day = card.statement_close_day if card else None
             unlinked_clauses.append(in_bill_window(
                 filter_date_col, from_date, to_date,
                 bill_purchase_window(from_date, to_date, close_day), active_due_subq,
             ))
-            bill_predicates.append(_and(*unlinked_clauses))
+            unlinked = _and(*unlinked_clauses)
+            if card and from_date and to_date:
+                moved = await moved_purchases(
+                    session, card.id, (close_day, card.payment_due_day), (from_date, to_date), bill_id,
+                )
+                unlinked = moved.place(unlinked)
+            bill_predicates.append(unlinked)
         base_query = base_query.where(or_(*bill_predicates))
     else:
         # Cycle-math fallback (no bill_id was passed). The opt-in
@@ -894,8 +902,15 @@ async def get_transactions(
             if from_date:
                 window_clauses.append(filter_date_col >= from_date)
             window_clauses.append(filter_date_col <= to_date)
+            in_cycle = _and(*window_clauses)
+            card = await session.get(Account, account_id) if account_id and from_date else None
+            if card is not None and card.type == "credit_card" and from_date:
+                moved = await moved_purchases(
+                    session, card.id, (card.statement_close_day, card.payment_due_day), (from_date, to_date),
+                )
+                in_cycle = moved.place(in_cycle)
             base_query = base_query.where(or_(
-                _and(*window_clauses),
+                in_cycle,
                 _and(
                     Transaction.effective_bill_date.is_not(None),
                     Transaction.effective_bill_date > to_date,

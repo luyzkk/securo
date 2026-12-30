@@ -52,6 +52,7 @@ from app.services._query_filters import (
     with_category_lines,
 )
 from app.services import loan_schedule, mortgage_service
+from app.services.bill_placement_service import Moved, moved_purchases
 from app.services.credit_card_service import (
     apply_effective_date,
     bill_purchase_window,
@@ -1355,6 +1356,16 @@ async def get_account_summary(
         else None
     )
 
+    # Unbilled purchases whose date points at another bill than theirs.
+    moved = (
+        await moved_purchases(
+            session, account.id, (account.statement_close_day, account.payment_due_day),
+            (date_from, date_to), bill_id,
+        )
+        if explicit_window and account.type == "credit_card" and (bill_id is not None or unbilled_only)
+        else Moved()
+    )
+
     def _before_window():
         """Rows that belong to an earlier cycle than this one, under the
         same rule as `_membership`: without a cycle, anything bucketed
@@ -1433,7 +1444,7 @@ async def get_account_summary(
                     bucket_date, date_from, date_to, purchase_window, active_due_subq,
                 ),
             )
-            return query.where(or_(Transaction.bill_id == bill_id, unlinked_in_window))
+            return query.where(or_(Transaction.bill_id == bill_id, moved.place(unlinked_in_window)))
         # Cycle-math fallback. Opt-in `unbilled_only` excludes already-billed
         # txs so an in-progress cycle's bar/total doesn't double-count past-
         # bill txs whose date falls in the window (see get_transactions).
@@ -1451,7 +1462,7 @@ async def get_account_summary(
             return query.where(
                 Transaction.bill_id.is_(None),
                 or_(
-                    _and(bucket_date >= date_from, bucket_date <= date_to),
+                    moved.place(_and(bucket_date >= date_from, bucket_date <= date_to)),
                     future_override,
                 ),
             )
@@ -1502,7 +1513,7 @@ async def get_account_summary(
                 signed_amount_expr(account.currency)
             ), 0)).where(
                 Transaction.account_id == account_id,
-                _before_window(),
+                moved.older(_before_window()),
                 # Rows linked to the selected bill belong to it whatever
                 # their date (see `_scope`), so they are not older debt.
                 *([] if bill_id is None else [or_(

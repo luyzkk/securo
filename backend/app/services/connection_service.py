@@ -90,7 +90,8 @@ from app.services.asset_group_service import (
     _unique_default_name,
     ensure_group_for_connection,
 )
-from app.services.credit_card_service import announced_bill_month, apply_effective_date
+from app.services.bill_placement_service import refile_unbilled
+from app.services.credit_card_service import apply_effective_date
 from app.services.rule_engine import merge_notes
 from app.services.rule_service import (
     apply_rules_to_settled_transaction,
@@ -4370,8 +4371,6 @@ def _relink_bill(
     if bill is not None and transaction.bill_id != bill.id:
         transaction.bill_id = bill.id
         apply_effective_date(transaction, account, bill_due_date=bill.due_date)
-    elif transaction.bill_id is None and announced_bill_month(transaction.raw_data) is not None:
-        apply_effective_date(transaction, account)
 
 
 # Card purchases post within a bill cycle or two. A row still pending after
@@ -6948,6 +6947,7 @@ async def _sync_connection(
             # Reconcile the opening balance after any new transactions land so
             # SUM(all txs) keeps matching account.balance from the provider.
             await _drop_finance_charges_with_twins(session, account)
+            await refile_unbilled(session, account)
             if _has_unpublished_zero_card_balance(connection.provider, account, acc_data):
                 account.balance = await _derive_unpublished_credit_card_balance(
                     session, account

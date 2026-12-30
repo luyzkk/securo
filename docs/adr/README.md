@@ -21,7 +21,7 @@ This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9
 | [9002](9002-asking-what-a-purchase-was.md) | A category can mean "to identify": its new purchases are asked about, and the answer is the category they move to |
 | [9003](9003-previewing-a-purchase.md) | A purchase can be previewed: each month's leftover without it and with it, read from the dashboard and never stored |
 | [9004](9004-telling-a-purchase-before-the-bank.md) | A purchase can be told before the bank brings it; the charge joins it by account, day and amount, so it counts once |
-| [9005](9005-the-bill-the-bank-announces.md) | An unbilled card purchase counts on the later bill the bank announces, until the closed bill names it |
+| [9005](9005-the-bill-the-bank-announces.md) | An unbilled card purchase counts on the bill the bank says it is on: a later month it announces, or the due day it dates an installment on |
 
 ## Index
 

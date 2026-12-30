@@ -1,4 +1,4 @@
-# 9005. An unbilled card purchase counts on the later bill the bank announces
+# 9005. An unbilled card purchase counts on the bill the bank says it is on
 
 - Status: Accepted
 - Date: 2026-12-30
@@ -11,19 +11,22 @@ A card purchase counts in the month its bill is paid. Until the bank closes that
 
 Pluggy sends the month of the bill the bank expects (`creditCardMetadata.billForecastDate`), and it was stored in `raw_data` and never read.
 
+Itaú dates an installment that is still to come on the day its bill is due, not inside the cycle. By the card's days that date belongs to the next cycle, so every coming installment counted one month late.
+
 ## Decision
 
 - **The announced month is used when it is later than the cycle's.** `unbilled_due_date` in `backend/app/services/credit_card_service.py` places the purchase on the card's due day in that month. An earlier or unreadable month is not used: one bank announces old ones.
+- **An installment dated on the due day of the bill whose turn it is counts on that bill.** The turn comes from the day of the purchase and the installment's number. The date may be up to five days after the due day, for weekends and holidays. Any other installment follows the cycle of its own date.
 - **A closed bill and a bill chosen by hand still win**, in the order `apply_effective_date` already had.
 - **The month is read from `raw_data`, not copied to a column**, so there is no migration, and changing the card's days keeps the purchase on it.
-- **A sync refiles a purchase it already holds** when the bank announces a bill for it and no closed bill is linked (`_relink_bill`).
+- **Every sync places the open purchases again**, those of the last 120 days and those to come, listed by the bank or not (`refile_unbilled` in `backend/app/services/bill_placement_service.py`). A bank lists a purchase for some days only.
+- **The card's page follows the same placement.** A closed bill leaves out a purchase paid on another bill, and takes one whose date is outside its window. The open cycle also shows what waits for a bill after it, since the page has no view for those.
 - **A postponed charge may cost up to 40% more than the price told** and still join the told purchase (ADR 9004). The limits for other charges stay as they were.
 
 ## Consequences
 
-- The dashboard, the reports and the budgets that count by bill move the purchase to the month it is paid. The card's own page lists it in the open cycle, by purchase date, until its bill closes.
+- The dashboard, the reports and the budgets that count by bill move the purchase to the month it is paid. The total of the open cycle on the card's page includes the postponed purchases until their bill closes, so it can be higher than the month's.
 - A told purchase, and one being previewed (ADR 9003), count on the next bill until the charge comes: nobody asks which bill it goes to.
-- A purchase the sync no longer lists is refiled when its bill closes or the card's days are edited.
 - A bank that announces no month keeps the cycle's.
 
 ## Enforced by
