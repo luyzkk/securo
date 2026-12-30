@@ -29,6 +29,33 @@ _COINS = {"reais", "real", "conto", "contos", "pila", "pilas"}
 _THOUSANDS = {"mil", "thousand"}
 _PARTS = {"x", "vezes", "parcelas", "prestacoes", "times", "installments"}
 _IN_PARTS = {"parcelado", "parcelada", "dividido", "dividida"}
+#: How many parts, in a word. Not "um" and "uma", which are also articles.
+_COUNTS = {
+    "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9,
+    "dez": 10, "onze": 11, "doze": 12,
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12,
+}
+#: Words that say a number. One of them left over is a number nothing explained.
+_SAY_A_NUMBER = (
+    set(_COUNTS) | _THOUSANDS | _PARTS | _IN_PARTS | (_COINS - {"real"}) | {
+        "treze", "catorze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte",
+        "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa", "cem", "cento", "duzentos",
+        "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos",
+        "milhao", "milhoes", "meio", "meia", "centavo", "centavos", "parcela", "prestacao",
+        "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty",
+        "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "million", "half", "cent", "cents",
+        "dollar", "dollars", "bucks", "installment",
+    }
+)
+#: Words that say a day in a way this does not read.
+_SAY_A_DAY = {
+    "amanha", "semana", "mes", "passada", "passado", "retrasada", "retrasado", "segunda", "terca", "quarta",
+    "quinta", "sexta", "sabado", "domingo", "primeiro", "dia",
+    "tomorrow", "week", "month", "last", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+    "sunday", "day",
+}
+_ORDINAL = re.compile(r"^(\d{1,2})[oa°]$")
 _MONTHS = {
     name: number
     for names in (
@@ -113,7 +140,8 @@ class _Message:
 
     def __init__(self, text: str):
         self.words = _words(text)
-        self.plain = [_plain(word) for word in self.words]
+        # "1º" is 1.
+        self.plain = [_ORDINAL.sub(r"\1", _plain(word)) for word in self.words]
         self.left = [True] * len(self.words)
 
     def take(self, *positions: int) -> None:
@@ -129,6 +157,9 @@ class _Message:
             if self.plain[start:start + len(name)] == name and all(self.left[start:start + len(name)]):
                 return start
         return None
+
+    def unread(self) -> list[str]:
+        return [word for word, left in zip(self.plain, self.left) if left]
 
     def rest(self) -> str:
         kept = [position for position, left in enumerate(self.left) if left]
@@ -153,14 +184,18 @@ def _count(message: _Message, position: int) -> Optional[tuple[int, int]]:
     word, after = message.plain[position], position + 1
     if times := _TIMES.match(word):
         return int(times.group(1)), after
-    if _NUMBER.match(word) and message.open_at(after) and message.plain[after] in _PARTS:
-        return int(word), after + 1
+    number = int(word) if _NUMBER.match(word) else _COUNTS.get(word)
+    if number is not None and message.open_at(after) and message.plain[after] in _PARTS:
+        return number, after + 1
     if word in _IN_PARTS:
         at = after + 1 if message.open_at(after) and message.plain[after] == "em" else after
-        if message.open_at(at) and (said := _count(message, at)):
+        if not message.open_at(at):
+            return None
+        if said := _count(message, at):
             return said
-        if message.open_at(at) and _NUMBER.match(message.plain[at]):
-            return int(message.plain[at]), at + 1
+        following = message.plain[at]
+        if _NUMBER.match(following) or following in _COUNTS:
+            return (int(following) if _NUMBER.match(following) else _COUNTS[following]), at + 1
     return None
 
 
@@ -218,6 +253,8 @@ def _day(message: _Message, today: date) -> Optional[date]:
         if _DAY.match(number) and (month := _month(message, at + 1)):
             message.take(position, at, *month[1])
             return _near(today, _in_year(today, int(number), month[0]))
+        if said_day and number == "primeiro":
+            number = "1"
         if said_day and _DAY.match(number):
             message.take(position, at)
             return _near(today, _last(today, int(number)))
@@ -330,15 +367,17 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
     # Each part is at least a cent, as when it is told on the screen.
     if amount is None or amount <= 0 or parts.count < 1 or amount * 100 < parts.count:
         missing.append("amount")
-    elif any(left and any(char.isdigit() for char in word) for word, left in zip(message.plain, message.left)):
-        # A number nothing explained: which one is the price is not chosen.
+    elif any(any(char.isdigit() for char in word) or word in _SAY_A_NUMBER for word in message.unread()):
+        # A number nothing explained, in digits or in words: which one is the price is not chosen.
         missing.append("numbers")
     if account is None:
         missing.append("account")
     if category is None:
         missing.append("category")
-    if on is None:
+    if on is None or any(word in _SAY_A_DAY for word in message.unread()):
+        # A day said in a way that was not read is not taken for today.
         missing.append("day")
+        on = None
     if missing or amount is None or account is None or category is None or on is None:
         return Unclear(tuple(missing))
 

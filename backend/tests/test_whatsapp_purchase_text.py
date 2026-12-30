@@ -67,6 +67,8 @@ def test_reads_money_the_way_people_write_it(written, amount):
     "comprei 3 x de 100 mercado azul", "comprei 300 em 3 x mercado azul",
     "comprei 3 prestações de 100 mercado azul", "comprei 300 parcelado em 3 mercado azul",
     "comprei 300 parcelado em 3 vezes mercado azul", "comprei 300 dividido em 3x mercado azul",
+    "comprei 300 em três vezes mercado azul", "comprei 300 em tres parcelas mercado azul",
+    "comprei 300 parcelado em três mercado azul", "comprei três vezes de 100 mercado azul",
 ])
 def test_reads_installments_and_keeps_the_whole_price(text):
     got = _read(text)
@@ -179,6 +181,47 @@ def test_does_not_choose_which_number_is_the_price(text):
     got = _read(text)
 
     assert isinstance(got, Unclear) and set(got.missing) <= {"amount", "numbers", "day"}
+
+
+@pytest.mark.parametrize("text", [
+    "comprei tv por mil e 500 mercado azul",
+    "comprei 2 mil e quinhentos na loja mercado azul",
+    "gastei 50 reais e noventa centavos mercado azul",
+    "comprei uma tv de mil e 200 mercado azul",
+    "comprei 2 camisas por cinquenta reais mercado azul",
+    "comprei 300 parcelado na loja mercado azul",
+    "comprei 300 em vinte vezes mercado azul",
+    "comprei 300 em algumas parcelas mercado azul",
+    "comprei 10 e meio mercado azul",
+])
+def test_stores_nothing_when_a_number_is_said_in_words_it_does_not_read(text):
+    got = _read(text)
+
+    assert isinstance(got, Unclear) and "numbers" in got.missing or got == Unclear(("amount",))
+
+
+@pytest.mark.parametrize("said", [
+    "semana passada", "na sexta", "sábado", "amanhã", "dia 28 do mês passado", "mês passado", "tomorrow",
+    "last friday",
+])
+def test_stores_nothing_when_a_day_is_said_in_words_it_does_not_read(said):
+    assert _read(f"comprei 45 mercado azul {said}") == Unclear(("day",))
+
+
+@pytest.mark.parametrize(("said", "day"), [
+    ("dia 1º", date(2031, 5, 1)), ("dia primeiro", date(2031, 5, 1)), ("1º de maio", date(2031, 5, 1)),
+])
+def test_reads_the_first_of_the_month_as_it_is_written(said, day):
+    got = _read(f"comprei 45 mercado azul {said}")
+
+    assert isinstance(got, Purchase) and got.on == day
+
+
+def test_an_article_is_not_a_number():
+    got = _read("comprei uma pizza 30 mercado azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.amount, got.description) == (Decimal("30.00"), "pizza")
 
 
 @pytest.mark.parametrize(("text", "amount"), [

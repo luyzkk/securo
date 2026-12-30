@@ -73,7 +73,10 @@ def parse(raw_body: bytes, settings: Settings) -> Optional[Incoming]:
     payload = event.get("payload")
     if not isinstance(payload, dict):
         return None
-    if not settings.whatsapp_group_id or payload.get("from") != settings.whatsapp_group_id:
+    # Switched on before the group and its workspace are set: nothing is read yet.
+    if not settings.whatsapp_group_id or not settings.whatsapp_workspace_id:
+        return None
+    if payload.get("from") != settings.whatsapp_group_id:
         return None
     if payload.get("source") == "api":
         return None

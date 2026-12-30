@@ -182,6 +182,12 @@ def test_leaves_everything_else_alone(group, changes):
     assert gateway.parse(_event(**changes), group) is None
 
 
+def test_reads_nothing_until_the_workspace_is_set(group):
+    group.whatsapp_workspace_id = ""
+
+    assert gateway.parse(_event(), group) is None
+
+
 def test_leaves_alone_what_is_not_an_event(group):
     assert gateway.parse(b"not json", group) is None
     assert gateway.parse(b"[]", group) is None
