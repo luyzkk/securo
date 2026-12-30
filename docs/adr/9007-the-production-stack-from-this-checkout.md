@@ -23,6 +23,9 @@ The instance in daily use ran `docker-compose.yml`, the development stack: Vite 
 - A change to the code only shows on that instance after `docker compose up -d --build`. The development stack has the same project name, ports and volumes: started on the same machine without `-p <another name>` and other ports, it takes the instance's place and runs its migrations on the instance's data.
 - The backend folder's own .env file isn't read there: the image leaves it out. Settings come from the one at the root, and only the variables the compose files list.
 - The API's port is open to the machine itself only, as `docker-compose.prod.yml` does by default.
+- The development stack always uses the database password `postgres`, whatever `POSTGRES_PASSWORD` says. An instance that sets it changes the password in the database before switching, as `.env.example` explains.
+- Celery beat's schedule lives in its container, so an update restarts the periodic jobs' intervals. An instance updated more than once a day may skip that day's asset prices.
+- The version shown is `local`, and no notice of a new release of the original project appears.
 - The same two files run the instance on a server.
 
 ## Enforced by
