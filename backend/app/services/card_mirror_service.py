@@ -69,6 +69,11 @@ def _settles_on_the_spot(account: Account) -> bool:
     return account.type == "credit_card" and Decimal(account.balance or 0) == 0
 
 
+def _printed(tx: Transaction) -> str:
+    """What the bank wrote, also on a row the person or a rule renamed."""
+    return tx.original_description or tx.description
+
+
 def _same_purchase(a: Transaction, b: Transaction, min_overlap: float) -> bool:
     """Do the two lines print the same purchase?
 
@@ -81,7 +86,7 @@ def _same_purchase(a: Transaction, b: Transaction, min_overlap: float) -> bool:
     """
     if a.external_id and a.external_id == b.external_id:
         return True
-    words_a, words_b = normalize_words(a.description), normalize_words(b.description)
+    words_a, words_b = normalize_words(_printed(a)), normalize_words(_printed(b))
     if token_overlap(" ".join(words_a), " ".join(words_b)) < min_overlap:
         return False
     return any(
@@ -96,7 +101,7 @@ def _as_movement(tx: Transaction, account: Account) -> Movement:
         currency=tx.currency,
         direction=tx.type,
         when=tx.date,
-        description=tx.description,
+        description=_printed(tx),
         account_id=tx.account_id,
         account_name=account.name,
         account_type=account.type,
@@ -113,7 +118,7 @@ def _as_expectation(tx: Transaction, account: Account) -> Expectation:
         currency=tx.currency,
         direction=tx.type,
         when=tx.date,
-        description=tx.description,
+        description=_printed(tx),
         account_id=tx.account_id,
         account_name=account.name,
         account_type=account.type,

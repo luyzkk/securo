@@ -17,10 +17,11 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 - **The sync joins the charge by account, day and amount, not by text.** `find_for_charge` accepts up to 3 days apart, the same installment and the same price, in what the account paid. The text only picks between two told alike.
 - **It runs last**, on a charge that is not a row already held, the other half of a pending one, a generated recurring bill or a bill due. Those are recognised by more than the amount.
 - **Once one installment joined, the next ones of the same store join on any day.** Banks move a billed installment by weeks, and some send its own day as the purchase day.
-- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own. Each charge of the exact price still arriving holds one purchase told at that price.
+- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own.
+- **Charges that may be a told purchase are looked at last** (`in_joining_order`): the first installment before the next, the exact price before one with a fee. Otherwise the order the bank lists them in would change the total.
 - **What it was is the person's; what was charged is the bank's.** The description and the category stay. The amount, the date, the installment dates, the status and the bill become the bank's.
 - **When the bank came first, the person decides.** `tell` stores nothing and answers with the charges it may be. They pick one, which takes the description and the category, with its later installments, or say it is another purchase.
-- **What is still waiting is listed** (`waiting`), for connected accounts, and can be deleted there. Nothing expires by itself: a purchase the bank never charges is for the person to judge.
+- **What is still waiting is listed** (`waiting`), for connected accounts, by the installments no charge joined, once the day of one has come. Deleting it there takes only those. Nothing expires by itself: a purchase the bank never charges is for the person to judge.
 - **Routes**: `GET /api/told-purchases` (a viewer may read) and `POST /api/told-purchases` (needs write access). Both are closed to access tokens (ADR 0012).
 - **Screen**: a second button on `MonthLeftoverWidget`, for who can write and outside a collection, opens `frontend/src/components/told-purchase-dialog.tsx`.
 
@@ -28,6 +29,7 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 
 - With two purchases of about the same price on the same card within 3 days, a charge can take the wrong one's description. Each charge takes one purchase, so the total stays right.
 - A purchase whose charge differs by more than the fee, or arrives more than 3 days apart, stays in the waiting list and counts together with the charge until it is deleted. The screen says so.
+- A purchase split between people keeps the shares it was given when the bank's amount differs, as with any amount a sync corrects.
 - Telling a purchase that is also a recurring bill counts it twice: the charge goes to the bill.
 - A bank that does not number its installments brings them as separate purchases, which join nothing.
 - Importing a statement file, and the first import of a new connection, do not join told purchases. Only the sync does. The dialog says so on an account with no bank connected.

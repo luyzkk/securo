@@ -3214,6 +3214,11 @@ export interface PurchaseRow {
   installments: number
 }
 
+/** The part of a told purchase no charge joined: the amount and installments are of these rows. */
+export interface WaitingPurchase extends PurchaseRow {
+  transaction_ids: string[]
+}
+
 export interface ToldPurchaseRequest {
   amount: string
   installments: number

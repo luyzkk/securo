@@ -15,6 +15,7 @@ from app.core.app_clock import app_today
 from app.models.account import Account
 from app.models.bank_connection import BankConnection
 from app.models.category import Category
+from app.models.payee import Payee
 from app.models.recurring_transaction import RecurringTransaction
 from app.models.transaction import Transaction
 from app.models.user import User
@@ -339,7 +340,7 @@ async def test_waits_only_where_a_bank_will_bring_it(
     await _tell(session, cash, groceries, "10")
     await _tell(session, card, groceries, "100", installments=3)
 
-    [purchase] = await told_purchase_service.waiting(session, card.workspace_id)
+    [[purchase, *_]] = await told_purchase_service.waiting(session, card.workspace_id)
 
     assert (purchase.account_id, purchase.installment_number, purchase.installment_total_amount) == (
         card.id, 1, Decimal("100")
@@ -522,3 +523,145 @@ async def test_a_charge_in_another_currency_is_shown_when_it_came_first(
     assert (await _tell(session, card, groceries, "10", is_new=False)).already_there == []
     [there] = (await _tell(session, card, groceries, "55", is_new=False)).already_there
     assert there.currency == "USD"
+
+
+async def _waiting(client: AsyncClient, headers: dict[str, str]) -> list[dict[str, Any]]:
+    return (await client.get(URL, headers=headers)).json()
+
+
+async def test_deleting_what_waits_keeps_the_installments_that_joined(
+    session: AsyncSession, client: AsyncClient, auth_headers, card: Account, groceries: Category
+):
+    await _tell(session, card, groceries, "300", installments=3)
+    await _sync(session, card, _parcels(["130", "100", "100"]))
+
+    [left] = await _waiting(client, auth_headers)
+    assert (Decimal(left["amount"]), left["installments"], len(left["transaction_ids"])) == (100, 1, 1)
+    await client.post(
+        "/api/transactions/bulk-delete", json={"transaction_ids": left["transaction_ids"]}, headers=auth_headers
+    )
+
+    assert [row.amount for row in await _rows(session, card)] == [130, 100, 100]
+    assert await _waiting(client, auth_headers) == []
+
+
+async def test_a_later_installment_waits_in_sight_once_its_day_came(
+    session: AsyncSession, client: AsyncClient, auth_headers, card: Account, groceries: Category
+):
+    bought = app_today() - timedelta(days=40)
+    await _tell(session, card, groceries, "300", installments=3, on=bought)
+    first, *_ = _parcels(["100", "100", "100"], bought)
+    await _sync(session, card, [first])
+
+    [left] = await _waiting(client, auth_headers)
+    assert (Decimal(left["amount"]), left["installments"]) == (200, 2)
+
+
+async def test_installments_still_ahead_are_not_listed_after_the_first_joined(
+    session: AsyncSession, client: AsyncClient, auth_headers, card: Account, groceries: Category
+):
+    await _tell(session, card, groceries, "300", installments=3)
+    await _sync(session, card, _parcels(["100", "100", "100"])[:1])
+
+    assert await _waiting(client, auth_headers) == []
+
+
+@pytest.mark.parametrize("taken_by", ["bill", "entry", "hold"])
+async def test_a_charge_with_a_fee_joins_when_the_exact_one_is_something_else(
+    session: AsyncSession, card: Account, groceries: Category, taken_by: str
+):
+    known = {
+        "user_id": card.user_id, "workspace_id": card.workspace_id, "account_id": card.id,
+        "description": "Streaming", "amount": Decimal("50"), "currency": "BRL", "type": "debit",
+    }
+    if taken_by == "bill":
+        session.add(RecurringTransaction(
+            **known, frequency="monthly", start_date=app_today(), next_occurrence=app_today()
+        ))
+        await session.commit()
+    elif taken_by == "entry":
+        session.add(Transaction(**known, date=app_today(), effective_date=app_today(), source="manual", status="posted"))
+        await session.commit()
+    else:
+        await _sync(session, card, [_charge("50", description="STREAMING", status="pending")])
+    await _tell(session, card, groceries, "50")
+
+    await _sync(session, card, [_charge("52"), _charge("50", description="STREAMING")])
+
+    assert sorted(row.amount for row in await _rows(session, card)) == [50, 52]
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+async def test_installments_join_in_whatever_order_the_bank_lists_them(
+    session: AsyncSession, card: Account, groceries: Category, newest_first: bool
+):
+    await _tell(session, card, groceries, "100", installments=2)
+    charges = [
+        _charge("50", on, description=f"STORE {number}/2", installment_number=number, total_installments=2,
+                installment_purchase_date=on)
+        for number, on in ((1, app_today()), (2, app_today() + timedelta(days=50)))
+    ]
+
+    await _sync(session, card, charges[::-1] if newest_first else charges)
+
+    assert [row.external_id for row in await _rows(session, card)] == [charge.external_id for charge in charges]
+
+
+async def test_the_joined_purchase_keeps_who_the_bank_says_was_paid(
+    session: AsyncSession, card: Account, groceries: Category
+):
+    await _tell(session, card, groceries, "100")
+
+    await _sync(session, card, [_charge("100", payee="Someone Shop")])
+
+    [row] = await _rows(session, card)
+    [payee] = (await session.execute(select(Payee))).scalars()
+    assert row.payee_id == payee.id
+
+
+async def test_picking_a_charge_leaves_its_refund_alone(session: AsyncSession, card: Account, groceries: Category):
+    first, second = _parcels(["50", "50"])
+    refund = _parcels(["50", "50"], type="credit", description="REFUND")[1]
+    await _sync(session, card, [first, refund])
+    [charge] = (await _tell(session, card, groceries, "100", installments=2, is_new=False)).already_there
+
+    await _tell(session, card, groceries, "100", installments=2, transaction_id=charge.id)
+
+    assert [row.description for row in await _rows(session, card)] == ["Corner shop", "REFUND"]
+
+
+async def test_the_copy_a_debit_card_leaves_on_the_account_is_still_set_aside(
+    session: AsyncSession, test_user: User, test_workspace: Workspace, groceries: Category
+):
+    checking = await _connected(session, test_user, test_workspace, "checking")
+    debit_card = Account(
+        user_id=test_user.id, workspace_id=test_workspace.id, connection_id=checking.connection_id, name="Debit card",
+        type="credit_card", external_id="acc-2", balance=Decimal("0"), currency="BRL",
+    )
+    session.add(debit_card)
+    await session.commit()
+    await _tell(session, debit_card, groceries, "40")
+
+    def feed() -> list[TransactionData]:
+        return [
+            _charge(amount, description=f"CARTE {store}")
+            for amount, store in (("40", "PADARIA CENTRAL"), ("7", "FARMACIA SOL"), ("9", "LIVRARIA LUA"))
+        ]
+
+    feeds = {"acc-1": feed(), "acc-2": feed()}
+    provider = AsyncMock()
+    provider.refresh_credentials = AsyncMock(return_value={"token": "t"})
+    provider.get_accounts = AsyncMock(return_value=[
+        AccountData(external_id="acc-1", name="Connected", type="checking", balance=Decimal("0"), currency="BRL"),
+        AccountData(external_id="acc-2", name="Debit card", type="credit_card", balance=Decimal("0"), currency="BRL"),
+    ])
+    provider.get_transactions = AsyncMock(side_effect=lambda _, external_id, *args, **kwargs: feeds[external_id])
+    provider.get_bills = AsyncMock(return_value=[])
+    assert checking.connection_id is not None
+    with patch("app.services.connection_service.get_provider", return_value=provider):
+        await sync_connection(session, checking.connection_id, test_workspace.id, test_user.id)
+
+    await session.refresh(checking)
+    await session.refresh(debit_card)
+    counted = [row for account in (checking, debit_card) for row in await _rows(session, account) if not row.is_ignored]
+    assert sorted(row.amount for row in counted) == [7, 9, 40]

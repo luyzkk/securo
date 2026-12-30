@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Iterable, Optional
+from typing import Optional
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -112,9 +112,10 @@ async def tell(
     return Told(rows=rows)
 
 
-async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transaction]:
+async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[list[Transaction]]:
     """Purchases told on a connected account whose charge has not come, newest
-    first. One in installments is listed once, by its first installment."""
+    first, each by the rows no charge joined. One in installments shows up when
+    the day of any of those has come: the ones ahead are not late."""
     rows = await session.execute(
         select(Transaction)
         .join(Account, Account.id == Transaction.account_id)
@@ -122,50 +123,75 @@ async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transa
             Transaction.workspace_id == workspace_id,
             Account.connection_id.is_not(None),
             Account.is_closed.is_(False),
-            func.coalesce(Transaction.installment_number, 1) == 1,
             *_unclaimed(),
         )
-        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
+        .order_by(Transaction.date, Transaction.created_at)
     )
-    return list(rows.scalars())
+    purchases: dict[uuid.UUID, list[Transaction]] = {}
+    for row in rows.scalars():
+        purchases.setdefault(row.installment_series_id or row.id, []).append(row)
+    due = [left for left in purchases.values() if left[0].date <= app_today()]
+    return sorted(due, key=lambda left: (left[0].date, left[0].created_at), reverse=True)
 
 
-async def find_for_charge(
-    session: AsyncSession, account: Account, charge: TransactionData, batch: Iterable[TransactionData]
-) -> Optional[Transaction]:
+async def in_joining_order(
+    session: AsyncSession, account: Account, charges: list[TransactionData]
+) -> list[TransactionData]:
+    """`charges` with the ones that may be a told purchase last, by installment
+    and then the exact price before one with a fee. By then the charges that are
+    something else are taken, and an installment finds the one before it joined."""
+    told = await _told_on(session, account)
+
+    def turn(charge: TransactionData) -> tuple[int, bool]:
+        charged = _charged(charge, account.currency)
+        same = [row.amount for row in told if _same_part(row, charge)]
+        if charged is None or charge.type != "debit":
+            return (0, False)
+        if any(_is_price(price, charged, charge.total_installments) for price in same):
+            return (charge.installment_number or 1, False)
+        if any(_has_fee(account, price, charged, charge.total_installments) for price in same):
+            return (charge.installment_number or 1, True)
+        return (0, False)
+
+    return sorted(charges, key=turn) if told else charges
+
+
+async def find_for_charge(session: AsyncSession, account: Account, charge: TransactionData) -> Optional[Transaction]:
     """The told purchase this charge is, if any.
 
     Two told alike are worth the same, so either's will do for the totals; the
-    text only picks between them. A charge a fee above the price is taken when
-    the charges of the exact price arriving with it leave one for it."""
+    text only picks between them."""
     charged = _charged(charge, account.currency)
     if charge.type != "debit" or charged is None:
         return None
-    rows = await session.execute(
-        select(Transaction).where(
-            Transaction.account_id == account.id,
-            func.coalesce(Transaction.installment_number, 1) == (charge.installment_number or 1),
-            func.coalesce(Transaction.total_installments, 1) == (charge.total_installments or 1),
-            *_unclaimed(),
+    told = [row for row in await _told_on(session, account) if _same_part(row, charge)]
+    begun = await _series_begun(session, told, charge)
+    near = [
+        row
+        for row in told
+        if (row.installment_series_id in begun or _agrees(row, charge))
+        and (
+            _is_price(row.amount, charged, charge.total_installments)
+            or _has_fee(account, row.amount, charged, charge.total_installments)
         )
-    )
-    waiting_rows = list(rows.scalars())
-    begun = await _series_begun(session, waiting_rows, charge)
-    near = [row for row in waiting_rows if row.installment_series_id in begun or _agrees(row, charge)]
-    near.sort(key=lambda row, charged=charged: (
+    ]
+    return min(near, default=None, key=lambda row: (
         abs(charged - row.amount),
         -token_overlap(row.description, charge.description),
         abs((row.date - charge.date).days),
         row.created_at,
     ))
-    for row in near:
-        if _is_price(row.amount, charged, charge.total_installments):
-            return row
-        if _has_fee(account, row.amount, charged, charge.total_installments):
-            alike = sum(other.amount == row.amount for other in near)
-            if alike > await _exact_charges_coming(session, account, row, batch):
-                return row
-    return None
+
+
+async def _told_on(session: AsyncSession, account: Account) -> list[Transaction]:
+    rows = await session.execute(select(Transaction).where(Transaction.account_id == account.id, *_unclaimed()))
+    return list(rows.scalars())
+
+
+def _same_part(row: Transaction, charge: TransactionData) -> bool:
+    return (row.installment_number or 1, row.total_installments or 1) == (
+        charge.installment_number or 1, charge.total_installments or 1
+    )
 
 
 def _unclaimed():
@@ -228,30 +254,6 @@ def _has_fee(account: Account, told: Decimal, charged: Decimal, installments: Op
     return told < charged <= told * (1 + most)
 
 
-async def _exact_charges_coming(
-    session: AsyncSession, account: Account, row: Transaction, batch: Iterable[TransactionData]
-) -> int:
-    """How many charges of the exact price are still to be stored."""
-    same = {
-        charge.external_id
-        for charge in batch
-        if charge.type == "debit"
-        and (charged := _charged(charge, row.currency)) is not None
-        and (charge.installment_number or 1, charge.total_installments or 1)
-        == (row.installment_number or 1, row.total_installments or 1)
-        and _agrees(row, charge)
-        and _is_price(row.amount, charged, charge.total_installments)
-    }
-    if not same:
-        return 0
-    stored = await session.execute(
-        select(Transaction.external_id).where(
-            Transaction.account_id == account.id, Transaction.external_id.in_(same)
-        )
-    )
-    return len(same - set(stored.scalars()))
-
-
 async def _charges_there(
     session: AsyncSession, workspace_id: uuid.UUID, account: Account, parts: list[Decimal], on: date
 ) -> list[Transaction]:
@@ -283,7 +285,9 @@ async def _charges_there(
 async def _name(
     session: AsyncSession, workspace_id: uuid.UUID, charge: Transaction, description: str, category_id: uuid.UUID
 ) -> list[Transaction]:
-    rows = [charge, *await later_installments(session, workspace_id, charge)]
+    rows = [charge, *await later_installments(
+        session, workspace_id, charge, Transaction.type == "debit", Transaction.is_ignored.is_(False)
+    )]
     await transaction_service.bulk_update_category(
         session, workspace_id, [row.id for row in rows], category_id, commit=False
     )

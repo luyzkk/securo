@@ -115,7 +115,7 @@ from app.services.payee_service import (
     get_or_create_payee,
     parse_sync_tax_id,
 )
-from app.services.told_purchase_service import TOLD_KEY, find_for_charge
+from app.services.told_purchase_service import TOLD_KEY, find_for_charge, in_joining_order
 from app.services.transaction_match_service import find_unique_transaction_match
 from app.services.workspace_status_service import (
     SUSPENDED_DETAIL,
@@ -6113,6 +6113,7 @@ async def _sync_connection(
         user = await session.get(User, user_id)
         user_currency = user.primary_currency if user else get_settings().default_currency
         new_tx_ids: list[uuid.UUID] = []
+        joined_tx_ids: list[uuid.UUID] = []
         # Accounts whose balance and whole transaction feed this run read.
         # One skipped, throttled or cut short may be missing rows (a card
         # payment among them), so the card mirror check leaves it out.
@@ -6462,7 +6463,7 @@ async def _sync_connection(
             vouches_feed = getattr(provider, "complete_feed", False) is True
             expires_holds = (connection.provider == "enable_banking" or vouches_feed) and not partial_feed
             hold_live_ids = live_txn_external_ids[account.id] if claims_holds else None
-            for txn_data in transactions_data:
+            for txn_data in await in_joining_order(session, account, transactions_data):
                 await _remember_linked_card(
                     session, account, txn_data.card_masked_number, known_linked_card_numbers
                 )
@@ -6815,15 +6816,17 @@ async def _sync_connection(
                 # whatever its text says, so only a charge nothing above
                 # recognised can be one.
                 told = (
-                    await find_for_charge(session, account, txn_data, transactions_data)
+                    await find_for_charge(session, account, txn_data)
                     if recurring_link is None
                     else None
                 )
                 if told is not None:
+                    told.payee_id = told.payee_id or transaction.payee_id
                     await _adopt_told_purchase(
                         session, told, txn_data, account, bills_by_external_id,
                         account_currency=acct_currency, user_currency=user_currency,
                     )
+                    joined_tx_ids.append(told.id)
                     merged_count += 1
                     continue
                 transaction.recurring_transaction_id = (
@@ -6953,7 +6956,7 @@ async def _sync_connection(
         # Every run, new rows or not: a purchase an earlier run could not
         # decide (its card or account skipped) is retried once both read.
         await _set_aside_card_mirrors(
-            session, connection, new_tx_ids, complete_feed_account_ids
+            session, connection, [*new_tx_ids, *joined_tx_ids], complete_feed_account_ids
         )
 
         # Detect transfer pairs among newly synced transactions

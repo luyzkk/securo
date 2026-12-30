@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_async_session
 from app.core.workspace_context import WorkspaceContext, current_workspace, current_writable_workspace
 from app.models.transaction import Transaction
-from app.schemas.told_purchase import PurchaseRowRead, ToldPurchaseCreate, ToldPurchaseResult
+from app.schemas.told_purchase import PurchaseRowRead, ToldPurchaseCreate, ToldPurchaseResult, WaitingPurchaseRead
 from app.services import told_purchase_service
 from app.services.purchase_question_service import bought_on
 
@@ -27,12 +27,21 @@ def _read(row: Transaction) -> PurchaseRowRead:
     )
 
 
-@router.get("", response_model=list[PurchaseRowRead])
+def _read_waiting(left: list[Transaction]) -> WaitingPurchaseRead:
+    return WaitingPurchaseRead.model_validate({
+        **_read(left[0]).model_dump(),
+        "amount": sum(row.amount for row in left),
+        "installments": len(left),
+        "transaction_ids": [row.id for row in left],
+    })
+
+
+@router.get("", response_model=list[WaitingPurchaseRead])
 async def list_waiting(
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
-    return [_read(row) for row in await told_purchase_service.waiting(session, ctx.workspace.id)]
+    return [_read_waiting(left) for left in await told_purchase_service.waiting(session, ctx.workspace.id)]
 
 
 @router.post("", response_model=ToldPurchaseResult)

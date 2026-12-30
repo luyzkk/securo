@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   categories: { list: vi.fn(), create: vi.fn() },
   categoryGroups: { list: vi.fn() },
   toldPurchases: { list: vi.fn(), tell: vi.fn() },
-  transactions: { delete: vi.fn() },
+  transactions: { bulkDelete: vi.fn() },
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/api', () => api)
@@ -52,7 +52,7 @@ beforeEach(() => {
   api.categoryGroups.list.mockResolvedValue([])
   api.toldPurchases.list.mockResolvedValue([])
   api.toldPurchases.tell.mockResolvedValue({ recorded: true, already_there: [] })
-  api.transactions.delete.mockResolvedValue(undefined)
+  api.transactions.bulkDelete.mockResolvedValue({ deleted: 1 })
 })
 
 describe('ToldPurchaseDialog', () => {
@@ -152,8 +152,8 @@ describe('ToldPurchaseDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
-  it('lists the ones waiting for the bank and deletes every installment of one', async () => {
-    api.toldPurchases.list.mockResolvedValue([purchase({ installments: 3 })])
+  it('lists the ones waiting for the bank and deletes only the installments still waiting', async () => {
+    api.toldPurchases.list.mockResolvedValue([{ ...purchase({ installments: 3 }), transaction_ids: ['tx-1', 'tx-2', 'tx-3'] }])
     const { user } = open()
 
     const waiting = await screen.findByRole('list', { name: t('toldPurchases.waiting') })
@@ -161,7 +161,7 @@ describe('ToldPurchaseDialog', () => {
     await user.click(within(waiting).getByRole('button', { name: t('toldPurchases.remove', { description: 'Corner shop' }) }))
     await user.click(await screen.findByRole('button', { name: t('common.delete') }))
 
-    await waitFor(() => expect(api.transactions.delete).toHaveBeenCalledWith('tx-1', 'all'))
+    await waitFor(() => expect(api.transactions.bulkDelete).toHaveBeenCalledWith(['tx-1', 'tx-2', 'tx-3']))
   })
 
   it('says the accounts failed to load instead of offering none', async () => {

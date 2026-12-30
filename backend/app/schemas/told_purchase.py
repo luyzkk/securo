@@ -46,6 +46,13 @@ class PurchaseRowRead(BaseModel):
     installments: int
 
 
+class WaitingPurchaseRead(PurchaseRowRead):
+    """The part of a told purchase no charge joined: `amount` and
+    `installments` are of these rows."""
+
+    transaction_ids: list[uuid.UUID]
+
+
 class ToldPurchaseResult(BaseModel):
     # False when the person has to say first which of `already_there` it is.
     recorded: bool

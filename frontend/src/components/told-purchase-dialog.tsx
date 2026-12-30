@@ -26,7 +26,7 @@ import { localDateString } from '@/lib/date-utils'
 import { formatCurrency } from '@/lib/format'
 import { invalidateFinancialQueries } from '@/lib/invalidate-queries'
 import { readPurchasePrice } from '@/lib/purchase-price'
-import type { PurchaseRow, ToldPurchaseRequest } from '@/types'
+import type { PurchaseRow, ToldPurchaseRequest, WaitingPurchase } from '@/types'
 
 const NOT_FOR_PURCHASES: string[] = ['loan', 'investment']
 
@@ -209,10 +209,10 @@ function ToldPurchaseForm({ currency, onSaved }: { currency: string; onSaved: ()
 function WaitingForTheBank() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [removing, setRemoving] = useState<PurchaseRow | null>(null)
+  const [removing, setRemoving] = useState<WaitingPurchase | null>(null)
   const { data: waiting = [] } = useQuery({ queryKey: ['told-purchases'], queryFn: toldPurchases.list, staleTime: 0 })
   const remove = useMutation({
-    mutationFn: (purchase: PurchaseRow) => transactionsApi.delete(purchase.transaction_id, 'all'),
+    mutationFn: (purchase: WaitingPurchase) => transactionsApi.bulkDelete(purchase.transaction_ids),
     onSuccess: () => setRemoving(null),
     onError: (error) => toast.error(extractApiError(error, t('common.error'))),
     onSettled: () => invalidateFinancialQueries(queryClient),

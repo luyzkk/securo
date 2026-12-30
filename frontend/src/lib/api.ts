@@ -163,7 +163,7 @@ import type {
   PortfolioInvestedPoint,
   PurchasePreview,
   PurchasePreviewRequest,
-  PurchaseRow,
+  WaitingPurchase,
   ToldPurchaseRequest,
   ToldPurchaseResult,
 } from '@/types'
@@ -2765,13 +2765,14 @@ export const categoryFallback = {
     (await api.get(`/category-fallback/suggestions/${transactionId}/similar`)).data,
 }
 
-// Asking what a purchase was (ADR 9002).
+// Telling a purchase before the bank does (ADR 9004).
 export const toldPurchases = {
-  list: async (): Promise<PurchaseRow[]> => (await api.get('/told-purchases')).data,
+  list: async (): Promise<WaitingPurchase[]> => (await api.get('/told-purchases')).data,
   tell: async (purchase: ToldPurchaseRequest): Promise<ToldPurchaseResult> =>
     (await api.post('/told-purchases', purchase)).data,
 }
 
+// Asking what a purchase was (ADR 9002).
 export interface PurchaseQuestions {
   /** The category whose new purchases are asked about, or null when it asks nothing. */
   category_id: string | null
