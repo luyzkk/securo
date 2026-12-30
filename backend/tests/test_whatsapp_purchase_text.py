@@ -64,6 +64,9 @@ def test_reads_money_the_way_people_write_it(written, amount):
     "comprei 3x de 100 mercado azul", "comprei 3 vezes de 100 mercado azul",
     "comprei em 3 parcelas de 100 mercado azul", "comprei 3x de 100 reais mercado azul",
     "comprei 300 em 3x de 100 mercado azul",
+    "comprei 3 x de 100 mercado azul", "comprei 300 em 3 x mercado azul",
+    "comprei 3 prestações de 100 mercado azul", "comprei 300 parcelado em 3 mercado azul",
+    "comprei 300 parcelado em 3 vezes mercado azul", "comprei 300 dividido em 3x mercado azul",
 ])
 def test_reads_installments_and_keeps_the_whole_price(text):
     got = _read(text)
@@ -128,7 +131,8 @@ def test_drops_the_small_words_around_the_place():
     [("ontem", date(2031, 5, 19)), ("anteontem", date(2031, 5, 18)), ("dia 3", date(2031, 5, 3)),
      ("dia 28", date(2031, 4, 28)), ("12/05", date(2031, 5, 12)), ("30/04", date(2031, 4, 30)),
      ("dia 12/05", date(2031, 5, 12)), ("12/05/2031", date(2031, 5, 12)), ("12/05/31", date(2031, 5, 12)),
-     ("hoje", date(2031, 5, 20))],
+     ("hoje", date(2031, 5, 20)), ("dia 12 de maio", date(2031, 5, 12)), ("12 de maio", date(2031, 5, 12)),
+     ("3 de março", date(2031, 3, 3)), ("dia 30 de abril", date(2031, 4, 30)), ("12 May", date(2031, 5, 12))],
 )
 def test_reads_the_day_and_never_dates_a_purchase_ahead(said, day):
     got = _read(f"comprei 10 mercado azul {said}")
@@ -146,6 +150,9 @@ def test_reads_the_day_and_never_dates_a_purchase_ahead(said, day):
         (TODAY, "21/05/2031"),  # Ahead.
         (TODAY, "10/01"),  # Too long ago to be meant.
         (TODAY, "31/02"),
+        (TODAY, "dia 28 de novembro"),  # Half a year back.
+        (TODAY, "25 de maio"),  # Ahead.
+        (TODAY, "31 de abril"),
     ],
 )
 def test_does_not_date_a_purchase_by_a_day_it_cannot_read(today, said):
@@ -160,6 +167,42 @@ def test_does_not_choose_between_two_cards_named_in_one_message():
 
 def test_does_not_choose_between_two_categories_named_in_one_message():
     assert _read("comprei 50 mercado loja alimentacao azul") == Unclear(("category",))
+
+
+@pytest.mark.parametrize("text", [
+    "comprei 2 pizzas 80 mercado azul",
+    "comprei 50 mercado azul loja 7",
+    "comprei 2k mercado azul",
+    "comprei 1/2 kg de carne 30 mercado azul",
+])
+def test_does_not_choose_which_number_is_the_price(text):
+    got = _read(text)
+
+    assert isinstance(got, Unclear) and set(got.missing) <= {"amount", "numbers", "day"}
+
+
+@pytest.mark.parametrize(("text", "amount"), [
+    ("comprei 1,5 mil mercado azul", "1500.00"), ("comprei 2 mil reais mercado azul", "2000.00"),
+])
+def test_reads_thousands_said_in_a_word(text, amount):
+    got = _read(text)
+
+    assert isinstance(got, Purchase)
+    assert (got.amount, got.description) == (Decimal(amount), "Mercado")
+
+
+def test_a_number_in_an_accounts_name_is_not_the_price():
+    plain, numbered = Named(uuid.uuid4(), "Roxo", is_card=True), Named(uuid.uuid4(), "Roxo 4321", is_card=True)
+
+    got = read("comprei mercado roxo 4321 50", accounts=[plain, numbered], categories=CATEGORIES, today=TODAY)
+
+    assert isinstance(got, Purchase)
+    assert (got.amount, got.account_id) == (Decimal("50.00"), numbered.id)
+
+
+def test_does_not_choose_between_two_categories_named_by_how_they_begin():
+    assert _read("comprei 50 azul transp alimen") == Unclear(("category",))
+    assert _read("comprei 50 azul mercado transp") == Unclear(("category",))
 
 
 def test_says_what_is_missing():

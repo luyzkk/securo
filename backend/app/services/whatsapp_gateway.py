@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
@@ -34,6 +35,18 @@ class GatewayError(RuntimeError):
 class Incoming:
     id: str
     text: str
+    #: When it was written, as the gateway tells it.
+    at: Optional[datetime] = None
+
+
+def _written_at(stamp: Any) -> Optional[datetime]:
+    """Seconds since 1970, or thousandths of them."""
+    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or stamp <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(stamp / 1000 if stamp > 10**11 else stamp, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def signature_is_valid(raw_body: bytes, signature: Optional[str], key: str) -> bool:
@@ -70,7 +83,7 @@ def parse(raw_body: bytes, settings: Settings) -> Optional[Incoming]:
     text = text.strip()
     if not text or text.startswith(MARK):
         return None
-    return Incoming(id=message_id, text=text)
+    return Incoming(id=message_id, text=text, at=_written_at(payload.get("timestamp")))
 
 
 async def send_text(text: str, *, reply_to: Optional[str] = None) -> None:

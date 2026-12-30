@@ -11,7 +11,7 @@ import os
 import subprocess
 import sys
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
@@ -219,7 +219,9 @@ async def test_asks_again_when_something_is_missing_and_stores_nothing(session, 
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["comprei 50 mercado azul 31/02", "comprei 3x 100 mercado azul"])
+@pytest.mark.parametrize("text", [
+    "comprei 50 mercado azul 31/02", "comprei 3x 100 mercado azul", "comprei 2 pizzas 80 mercado azul",
+])
 async def test_stores_nothing_when_the_day_or_the_price_cannot_be_read(session, group, card, market, text):
     reply = await whatsapp_service.answer(session, text)
 
@@ -307,6 +309,63 @@ async def test_records_another_purchase_when_the_person_says_it_is_not_that_char
 
     assert await _descriptions(session) == ["STORE 1", "padaria"]
     assert reply is not None and "padaria" in reply
+
+
+@pytest.mark.asyncio
+async def test_says_how_to_go_on_when_the_charge_picked_is_no_longer_there(
+    session, group, card, market, test_user, test_workspace
+):
+    charge = _charge(test_user, test_workspace, card)
+    session.add(charge)
+    await session.commit()
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+    # Set aside on the screen meanwhile.
+    charge.is_ignored = True
+    await session.commit()
+
+    reply = await whatsapp_service.answer(session, "1")
+
+    assert reply is not None and reply != whatsapp_service.failed("pt") and "outra" in reply
+    # The question stays open, to be answered with what it says.
+    assert await whatsapp_service.answer(session, "outra") is not None
+    assert await _descriptions(session) == ["STORE 1", "padaria"]
+
+
+@pytest.mark.asyncio
+async def test_a_message_delivered_late_counts_on_the_day_it_was_written(session, group, card, market):
+    written = datetime.now(timezone.utc) - timedelta(days=3)
+
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria", at=written)
+
+    [row] = await _told(session)
+    assert row.date == written.astimezone(ZoneInfo("America/Sao_Paulo")).date() or row.date == written.date()
+    assert row.date < app_today()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("off", [timedelta(days=-2), timedelta(days=400)])
+async def test_a_time_that_cannot_be_when_it_was_written_is_not_used(session, group, card, market, off):
+    await whatsapp_service.answer(
+        session, "comprei 50 mercado azul padaria", at=datetime.now(timezone.utc) - off,
+    )
+
+    [row] = await _told(session)
+    assert row.date == app_today()
+
+
+def _written(group, stamp) -> datetime | None:
+    incoming = gateway.parse(_event(payload={"timestamp": stamp}), group)
+    assert incoming is not None
+    return incoming.at
+
+
+def test_reads_when_the_message_was_written(group):
+    at = datetime(2030, 3, 17, 17, 46, 40, tzinfo=timezone.utc)
+
+    assert _written(group, 1900000000) == at
+    assert _written(group, 1900000000000) == at
+    for missing in (None, "soon", -5, True):
+        assert _written(group, missing) is None
 
 
 @pytest.mark.asyncio

@@ -46,7 +46,7 @@ async def whatsapp_webhook(
         return Response(status_code=status.HTTP_200_OK)
 
     try:
-        reply = await whatsapp_service.answer(session, incoming.text)
+        reply = await whatsapp_service.answer(session, incoming.text, at=incoming.at)
     except Exception as exc:
         # Answered all the same, so it is not sent again and recorded twice:
         # the group is told instead. What the message said is never logged, and

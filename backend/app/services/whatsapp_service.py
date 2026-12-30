@@ -19,7 +19,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.app_clock import app_today, use_timezone
+from app.core.app_clock import app_today, get_workspace_timezone, use_timezone
 from app.core.config import get_settings
 from app.core.row_security import bound
 from app.models.account import Account
@@ -45,6 +45,9 @@ _CHOICE_KEY = "whatsapp_choice"
 #: How long that question stays open.
 CHOICE_LASTS = timedelta(hours=1)
 _ANOTHER = {"outra", "nova", "another", "new"}
+#: A message may arrive after it was written, when Securo or the gateway was
+#: down: up to this long ago, the day it was written is the day it counts on.
+_LATE = timedelta(days=30)
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +78,8 @@ _TEXTS = {
         "unclear": "Não anotei. Faltou dizer {missing}.",
         "amount": "o valor",
         "day": "o dia de um jeito que eu entenda (ontem, dia 28 ou 28/12, nunca no futuro)",
+        "numbers": "qual dos números é o valor (deixe na mensagem só o valor, as parcelas e o dia)",
+        "gone": "Essa cobrança não está mais esperando um nome. Responda outra para anotar como compra nova.",
         "account": "como pagou ({names})",
         "category": "a categoria ({names})",
         "and": " e ",
@@ -104,6 +109,8 @@ _TEXTS = {
         "unclear": "Not recorded. It did not say {missing}.",
         "amount": "the price",
         "day": "the day in a way I can read (yesterday, day 28 or 28/12, never ahead)",
+        "numbers": "which of the numbers is the price (leave only the price, the installments and the day)",
+        "gone": "That charge is no longer waiting for a name. Answer another to record it as a new purchase.",
         "account": "how it was paid ({names})",
         "category": "the category ({names})",
         "and": " and ",
@@ -342,12 +349,20 @@ async def _tell(
     *, charge_id: Optional[uuid.UUID] = None, is_new: bool = False,
 ) -> str:
     texts = _TEXTS[speaker.locale]
-    told = await told_purchase_service.tell(
-        session, speaker.workspace_id, speaker.user_id,
-        account_id=purchase.account_id, category_id=purchase.category_id, description=purchase.description,
-        amount=purchase.amount, installments=purchase.installments, on=purchase.on,
-        transaction_id=charge_id, is_new=is_new,
-    )
+    try:
+        told = await told_purchase_service.tell(
+            session, speaker.workspace_id, speaker.user_id,
+            account_id=purchase.account_id, category_id=purchase.category_id, description=purchase.description,
+            amount=purchase.amount, installments=purchase.installments, on=purchase.on,
+            transaction_id=charge_id, is_new=is_new,
+        )
+    except told_purchase_service.NotFoundError:
+        if charge_id is None:
+            raise
+        # Named or set aside on the screen meanwhile. Nothing was stored, and
+        # the question stays open for the other answer.
+        await session.rollback()
+        return f"{MARK} {texts['gone']}"
     if told.already_there:
         # Which one it is, or that it is none, the person says: nothing is guessed.
         return await _ask_which(session, speaker, purchase, told.already_there)
@@ -384,8 +399,17 @@ async def _said(
     return f"{MARK} {said}\n{_line(month, speaker)}"
 
 
-async def answer(session: AsyncSession, text: str) -> Optional[str]:
-    """What to say back to a message written in the group, or nothing."""
+async def _written_on(session: AsyncSession, workspace_id: uuid.UUID, at: Optional[datetime]) -> date:
+    """The day a message was written, where its workspace is: today, unless it arrived late."""
+    today = app_today()
+    if at is None:
+        return today
+    written = at.astimezone(await get_workspace_timezone(session, workspace_id)).date()
+    return written if today - _LATE <= written <= today else today
+
+
+async def answer(session: AsyncSession, text: str, *, at: Optional[datetime] = None) -> Optional[str]:
+    """What to say back to a message written in the group at `at`, or nothing."""
     first = text.strip().split(maxsplit=1)[0].strip("?!.").lower() if text.strip() else ""
     asks_help = first in _ASKS_HELP or text.strip() == "?"
     if first in _ASKS_LEFTOVER:
@@ -405,7 +429,8 @@ async def answer(session: AsyncSession, text: str) -> Optional[str]:
             )
         if asks_help:
             return f"{MARK} {_example('help', speaker, accounts, categories)}"
-        purchase = read(text, accounts=accounts, categories=categories, today=app_today())
+        today = await _written_on(session, speaker.workspace_id, at)
+        purchase = read(text, accounts=accounts, categories=categories, today=today)
         if isinstance(purchase, Unclear):
             return _unclear(purchase, speaker, accounts, categories)
         return await _tell(session, speaker, purchase, accounts, categories)
