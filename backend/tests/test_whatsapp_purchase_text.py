@@ -59,13 +59,26 @@ def test_reads_money_the_way_people_write_it(written, amount):
     assert got.amount == Decimal(amount)
 
 
-@pytest.mark.parametrize("text", ["comprei 300 em 3x mercado azul", "comprei 300 3 vezes mercado azul",
-                                  "comprei 300 em 3 parcelas mercado azul", "comprei 3x de 100 mercado azul"])
+@pytest.mark.parametrize("text", [
+    "comprei 300 em 3x mercado azul", "comprei 300 3 vezes mercado azul", "comprei 300 em 3 parcelas mercado azul",
+    "comprei 3x de 100 mercado azul", "comprei 3 vezes de 100 mercado azul",
+    "comprei em 3 parcelas de 100 mercado azul", "comprei 3x de 100 reais mercado azul",
+    "comprei 300 em 3x de 100 mercado azul",
+])
 def test_reads_installments_and_keeps_the_whole_price(text):
     got = _read(text)
 
     assert isinstance(got, Purchase)
-    assert (got.amount, got.installments) == (Decimal("300.00"), 3)
+    assert (got.amount, got.installments, got.description) == (Decimal("300.00"), 3, "Mercado")
+
+
+@pytest.mark.parametrize("text", [
+    "comprei 3x 100 mercado azul",  # Each, or the whole?
+    "comprei 3 vezes 100 mercado azul",
+    "comprei 500 em 3x de 100 mercado azul",  # The two prices disagree.
+])
+def test_does_not_guess_which_price_is_the_whole(text):
+    assert _read(text) == Unclear(("amount",))
 
 
 def test_ignores_accents_and_case():
@@ -113,7 +126,9 @@ def test_drops_the_small_words_around_the_place():
 @pytest.mark.parametrize(
     ("said", "day"),
     [("ontem", date(2031, 5, 19)), ("anteontem", date(2031, 5, 18)), ("dia 3", date(2031, 5, 3)),
-     ("dia 28", date(2031, 4, 28)), ("12/05", date(2031, 5, 12)), ("30/12", date(2030, 12, 30))],
+     ("dia 28", date(2031, 4, 28)), ("12/05", date(2031, 5, 12)), ("30/04", date(2031, 4, 30)),
+     ("dia 12/05", date(2031, 5, 12)), ("12/05/2031", date(2031, 5, 12)), ("12/05/31", date(2031, 5, 12)),
+     ("hoje", date(2031, 5, 20))],
 )
 def test_reads_the_day_and_never_dates_a_purchase_ahead(said, day):
     got = _read(f"comprei 10 mercado azul {said}")
@@ -121,6 +136,30 @@ def test_reads_the_day_and_never_dates_a_purchase_ahead(said, day):
     assert isinstance(got, Purchase)
     assert got.on == day
     assert got.description == "Mercado"
+
+
+@pytest.mark.parametrize(
+    ("today", "said"),
+    [
+        (date(2031, 12, 30), "dia 31"),  # The month before has no 31.
+        (date(2031, 12, 30), "31/12"),  # Tomorrow, or a year ago.
+        (TODAY, "21/05/2031"),  # Ahead.
+        (TODAY, "10/01"),  # Too long ago to be meant.
+        (TODAY, "31/02"),
+    ],
+)
+def test_does_not_date_a_purchase_by_a_day_it_cannot_read(today, said):
+    got = read(f"comprei 10 mercado azul {said}", accounts=ACCOUNTS, categories=CATEGORIES, today=today)
+
+    assert got == Unclear(("day",))
+
+
+def test_does_not_choose_between_two_cards_named_in_one_message():
+    assert _read("comprei 50 transporte posto azul verde") == Unclear(("account",))
+
+
+def test_does_not_choose_between_two_categories_named_in_one_message():
+    assert _read("comprei 50 mercado loja alimentacao azul") == Unclear(("category",))
 
 
 def test_says_what_is_missing():

@@ -40,7 +40,7 @@ def signature_is_valid(raw_body: bytes, signature: Optional[str], key: str) -> b
     if not key or not signature:
         return False
     expected = hmac.new(key.encode(), raw_body, hashlib.sha512).hexdigest()
-    return hmac.compare_digest(expected, signature.strip().lower())
+    return hmac.compare_digest(expected.encode(), signature.strip().lower().encode())
 
 
 def parse(raw_body: bytes, settings: Settings) -> Optional[Incoming]:

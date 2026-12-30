@@ -144,6 +144,7 @@ def test_the_signature_is_checked_over_the_exact_bytes():
     assert not gateway.signature_is_valid(body + b" ", _sign(body), KEY)
     assert not gateway.signature_is_valid(body, _sign(body, "another-key"), KEY)
     assert not gateway.signature_is_valid(body, None, KEY)
+    assert not gateway.signature_is_valid(body, "não é uma assinatura", KEY)
 
 
 def test_an_instance_without_a_key_trusts_no_one():
@@ -218,6 +219,15 @@ async def test_asks_again_when_something_is_missing_and_stores_nothing(session, 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["comprei 50 mercado azul 31/02", "comprei 3x 100 mercado azul"])
+async def test_stores_nothing_when_the_day_or_the_price_cannot_be_read(session, group, card, market, text):
+    reply = await whatsapp_service.answer(session, text)
+
+    assert reply is not None and reply.startswith(gateway.MARK)
+    assert await _told(session) == []
+
+
+@pytest.mark.asyncio
 async def test_does_not_offer_what_cannot_take_a_purchase(session, group, card, market, test_user, test_workspace):
     session.add_all([
         Account(user_id=test_user.id, workspace_id=test_workspace.id, name="Fechada", type="credit_card",
@@ -236,43 +246,122 @@ async def test_does_not_offer_what_cannot_take_a_purchase(session, group, card, 
         assert name not in reply
 
 
+def _charge(test_user, test_workspace, card, number: int = 1) -> Transaction:
+    return Transaction(
+        user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, description=f"STORE {number}",
+        amount=Decimal("50.00"), currency="BRL", date=app_today(), type="debit", source="sync",
+        external_id=f"bank-{number}", status="posted",
+    )
+
+
+async def _descriptions(session) -> list[str]:
+    session.expire_all()
+    return sorted(row.description for row in (await session.execute(select(Transaction))).scalars())
+
+
 @pytest.mark.asyncio
-async def test_names_the_charge_the_bank_already_brought_instead_of_counting_twice(
+async def test_asks_before_naming_a_charge_the_bank_already_brought(
     session, group, card, market, test_user, test_workspace
 ):
-    charge = Transaction(
-        user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, description="WALLET*SOMEONE",
-        amount=Decimal("50.00"), currency="BRL", date=app_today(), type="debit", source="sync",
-        external_id="bank-1", status="posted",
-    )
-    session.add(charge)
+    session.add(_charge(test_user, test_workspace, card))
     await session.commit()
 
     reply = await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
 
-    rows = (await session.execute(select(Transaction))).scalars().all()
-    assert len(rows) == 1
-    assert (rows[0].description, rows[0].category_id) == ("padaria", market.id)
+    # Nothing is renamed and nothing is stored until the person says which it is.
+    assert await _descriptions(session) == ["STORE 1"]
+    assert reply is not None and "STORE 1" in reply and "1" in reply
+
+
+@pytest.mark.asyncio
+async def test_names_the_charge_the_person_picks_instead_of_counting_twice(
+    session, group, card, market, test_user, test_workspace
+):
+    session.add_all([_charge(test_user, test_workspace, card, 1), _charge(test_user, test_workspace, card, 2)])
+    await session.commit()
+    market_id = market.id
+    asked = await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+    assert asked is not None
+    # The charge the question lists second, whichever it is.
+    second = next(line for line in asked.splitlines() if line.startswith("2)"))[-1]
+
+    reply = await whatsapp_service.answer(session, "2")
+
+    kept = "STORE 1" if second == "2" else "STORE 2"
+    assert await _descriptions(session) == [kept, "padaria"]
+    named = (await session.execute(select(Transaction).where(Transaction.description == "padaria"))).scalar_one()
+    assert (named.external_id, named.category_id) == (f"bank-{second}", market_id)
     assert reply is not None and "padaria" in reply
 
 
 @pytest.mark.asyncio
-async def test_does_not_choose_between_two_charges_the_bank_brought(
-    session, group, card, market, test_user, test_workspace
+@pytest.mark.parametrize("word", ["outra", "Nova", "another"])
+async def test_records_another_purchase_when_the_person_says_it_is_not_that_charge(
+    session, group, card, market, test_user, test_workspace, word
 ):
-    for number in (1, 2):
-        session.add(Transaction(
-            user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, description=f"STORE {number}",
-            amount=Decimal("50.00"), currency="BRL", date=app_today(), type="debit", source="sync",
-            external_id=f"bank-{number}", status="posted",
-        ))
+    session.add(_charge(test_user, test_workspace, card))
     await session.commit()
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
 
-    reply = await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+    reply = await whatsapp_service.answer(session, word)
 
-    rows = (await session.execute(select(Transaction))).scalars().all()
-    assert sorted(row.description for row in rows) == ["STORE 1", "STORE 2"]
-    assert reply is not None and "2" in reply
+    assert await _descriptions(session) == ["STORE 1", "padaria"]
+    assert reply is not None and "padaria" in reply
+
+
+@pytest.mark.asyncio
+async def test_a_choice_is_answered_once(session, group, card, market, test_user, test_workspace):
+    session.add(_charge(test_user, test_workspace, card))
+    await session.commit()
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+    await whatsapp_service.answer(session, "outra")
+
+    assert await whatsapp_service.answer(session, "outra") is None
+    assert await whatsapp_service.answer(session, "1") is None
+    assert await _descriptions(session) == ["STORE 1", "padaria"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["3", "0", "sim", "1 e 2"])
+async def test_does_not_take_as_a_choice_what_is_not_one(
+    session, group, card, market, test_user, test_workspace, text
+):
+    session.add_all([_charge(test_user, test_workspace, card, 1), _charge(test_user, test_workspace, card, 2)])
+    await session.commit()
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+
+    assert await whatsapp_service.answer(session, text) is None
+    assert await _descriptions(session) == ["STORE 1", "STORE 2"]
+
+
+@pytest.mark.asyncio
+async def test_a_choice_left_unanswered_expires(session, group, card, market, test_user, test_workspace):
+    session.add(_charge(test_user, test_workspace, card))
+    await session.commit()
+    await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+
+    later = datetime.now(timezone.utc) + whatsapp_service.CHOICE_LASTS + whatsapp_service.CHOICE_LASTS
+    with patch.object(whatsapp_service, "_now", return_value=later):
+        assert await whatsapp_service.answer(session, "outra") is None
+    assert await _descriptions(session) == ["STORE 1"]
+
+
+@pytest.mark.asyncio
+async def test_a_number_with_no_choice_waiting_is_not_for_it(session, group, card, market):
+    assert await whatsapp_service.answer(session, "1") is None
+    assert await whatsapp_service.answer(session, "outra") is None
+
+
+@pytest.mark.asyncio
+async def test_says_it_recorded_even_when_the_leftover_cannot_be_read(session, group, card, market):
+    with patch.object(
+        whatsapp_service.month_leftover_service, "month_leftover", AsyncMock(side_effect=RuntimeError("synthetic"))
+    ):
+        reply = await whatsapp_service.answer(session, "comprei 50 mercado azul padaria")
+
+    # The purchase is stored: saying it failed would have the person tell it again.
+    assert await _descriptions(session) == ["padaria"]
+    assert reply is not None and reply != whatsapp_service.failed("pt") and "padaria" in reply
 
 
 @pytest.mark.asyncio
@@ -360,13 +449,18 @@ async def test_answers_nothing_to_other_events(client, session, group, card, mar
 
 
 @pytest.mark.asyncio
-async def test_says_so_in_the_group_when_it_could_not_record(client, session, group, card, market):
+async def test_says_so_in_the_group_when_it_could_not_record(client, session, group, card, market, caplog):
     body = _event("comprei 50 mercado azul padaria")
     with (
         patch.object(gateway, "send_text", AsyncMock()) as send,
-        patch.object(whatsapp_service, "answer", AsyncMock(side_effect=RuntimeError("boom"))),
+        patch.object(
+            whatsapp_service, "answer", AsyncMock(side_effect=RuntimeError("carries what was said: padaria"))
+        ),
     ):
         response = await _post(client, body, _sign(body))
+
+    # An error may carry what was written: only its kind goes to the log.
+    assert "RuntimeError" in caplog.text and "padaria" not in caplog.text
 
     # Answered, so the gateway does not send it again and record it twice.
     assert response.status_code == 200
@@ -462,6 +556,15 @@ async def test_sends_nothing_outside_those_hours(session, group, card, market):
         assert await whatsapp_tasks.send_digest_if_due(session) is False
 
     send.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unset", ["whatsapp_workspace_id", "whatsapp_group_id"])
+async def test_does_nothing_until_the_group_and_the_workspace_are_set(group, unset):
+    setattr(group, unset, "")
+
+    with patch.object(whatsapp_tasks, "create_async_engine", side_effect=AssertionError("not reached")):
+        assert await whatsapp_tasks._run() is False
 
 
 @pytest.mark.asyncio

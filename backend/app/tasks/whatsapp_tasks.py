@@ -52,6 +52,9 @@ async def send_digest_if_due(session: AsyncSession) -> bool:
 
 async def _run() -> bool:
     settings = get_settings()
+    # Switched on before the group and its workspace are set: nothing to send to yet.
+    if not settings.whatsapp_group_id or not settings.whatsapp_workspace_id:
+        return False
     workspace_id = uuid.UUID(settings.whatsapp_workspace_id)
     engine = create_async_engine(settings.database_url)
     session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

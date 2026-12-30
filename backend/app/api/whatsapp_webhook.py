@@ -47,10 +47,11 @@ async def whatsapp_webhook(
 
     try:
         reply = await whatsapp_service.answer(session, incoming.text)
-    except Exception:
+    except Exception as exc:
         # Answered all the same, so it is not sent again and recorded twice:
-        # the group is told instead. What the message said is never logged.
-        logger.exception("A WhatsApp message could not be handled")
+        # the group is told instead. What the message said is never logged, and
+        # an error may carry it, so only its kind is.
+        logger.error("A WhatsApp message could not be handled (%s)", type(exc).__name__)
         await session.rollback()
         reply = await whatsapp_service.failed_for_the_group(session)
 

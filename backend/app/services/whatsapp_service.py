@@ -9,9 +9,10 @@ no answer.
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 
@@ -24,6 +25,7 @@ from app.core.row_security import bound
 from app.models.account import Account
 from app.models.app_settings import AppSetting
 from app.models.category import Category
+from app.models.transaction import Transaction
 from app.models.user import User
 from app.models.workspace import WorkspaceMember
 from app.services import month_leftover_service, purchase_question_service, told_purchase_service
@@ -38,6 +40,13 @@ _ASKS_HELP = {"ajuda", "help"}
 #: The messages already handled, the newest last.
 _HANDLED_KEY = "whatsapp_handled"
 _REMEMBERED = 500
+#: The purchase waiting for the person to say which charge it is, one at a time.
+_CHOICE_KEY = "whatsapp_choice"
+#: How long that question stays open.
+CHOICE_LASTS = timedelta(hours=1)
+_ANOTHER = {"outra", "nova", "another", "new"}
+
+logger = logging.getLogger(__name__)
 
 _MONTHS = {
     "pt": ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -54,13 +63,18 @@ _TEXTS = {
         "waiting_one": "1 compra esperando você dizer o que foi.",
         "waiting_many": "{count} compras esperando você dizer o que foram.",
         "recorded": "Anotado: {description}, {price} no {account}, em {category}{day}.",
-        "named": "O banco já tinha trazido essa cobrança. Ela ficou como {description}, em {category}.",
-        "several": "O banco já trouxe {count} cobranças parecidas com essa. Abra o Securo e escolha qual é em "
-                   "\"Comprei isso\".",
+        "recorded_only": "Anotado: {description}. Não consegui calcular a sobra agora.",
+        "named": "Essa cobrança ficou como {description}, em {category}.",
+        "there_one": "Ainda não anotei. O banco já trouxe uma cobrança parecida:",
+        "there_many": "Ainda não anotei. O banco já trouxe cobranças parecidas:",
+        "charge": "{number}) {amount} em {day}, {description}",
+        "choose_one": "Responda 1 se for essa, ou outra se for uma compra nova.",
+        "choose_many": "Responda o número da que for, ou outra se for uma compra nova.",
         "in_parts": "{amount} em {installments}x",
         "on_day": ", no dia {day}",
         "unclear": "Não anotei. Faltou dizer {missing}.",
         "amount": "o valor",
+        "day": "o dia de um jeito que eu entenda (ontem, dia 28 ou 28/12, nunca no futuro)",
         "account": "como pagou ({names})",
         "category": "a categoria ({names})",
         "and": " e ",
@@ -78,13 +92,18 @@ _TEXTS = {
         "waiting_one": "1 purchase is waiting for you to say what it was.",
         "waiting_many": "{count} purchases are waiting for you to say what they were.",
         "recorded": "Recorded: {description}, {price} on {account}, in {category}{day}.",
-        "named": "The bank had already brought this charge. It is now {description}, in {category}.",
-        "several": "The bank already brought {count} charges like this one. Open Securo and pick which it is in "
-                   "\"I bought this\".",
+        "recorded_only": "Recorded: {description}. I could not work out the leftover now.",
+        "named": "That charge is now {description}, in {category}.",
+        "there_one": "Not recorded yet. The bank already brought a charge like it:",
+        "there_many": "Not recorded yet. The bank already brought charges like it:",
+        "charge": "{number}) {amount} on {day}, {description}",
+        "choose_one": "Answer 1 if it is that one, or another if it is a new purchase.",
+        "choose_many": "Answer with the number of the one it is, or another if it is a new purchase.",
         "in_parts": "{amount} in {installments}x",
         "on_day": ", on {day}",
         "unclear": "Not recorded. It did not say {missing}.",
         "amount": "the price",
+        "day": "the day in a way I can read (yesterday, day 28 or 28/12, never ahead)",
         "account": "how it was paid ({names})",
         "category": "the category ({names})",
         "and": " and ",
@@ -251,31 +270,107 @@ def _unclear(
     ])
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def _ask_which(
+    session: AsyncSession, speaker: _Speaker, purchase: Purchase, charges: list[Transaction]
+) -> str:
+    """Keep the purchase until the person says which charge it is, or that it is none of them."""
+    waiting = json.dumps({
+        "asked": _now().isoformat(),
+        "charges": [str(charge.id) for charge in charges],
+        "purchase": {
+            "amount": str(purchase.amount), "installments": purchase.installments,
+            "account_id": str(purchase.account_id), "category_id": str(purchase.category_id),
+            "description": purchase.description, "on": purchase.on.isoformat(),
+        },
+    })
+    setting = await session.get(AppSetting, _CHOICE_KEY, populate_existing=True)
+    if setting is None:
+        session.add(AppSetting(key=_CHOICE_KEY, value=waiting))
+    else:
+        setting.value = waiting
+    texts = _TEXTS[speaker.locale]
+    lines = [
+        texts["charge"].format(
+            number=number, amount=money(charge.amount, charge.currency, speaker.locale),
+            day=charge.date.strftime("%d/%m"), description=charge.description,
+        )
+        for number, charge in enumerate(charges, start=1)
+    ]
+    await session.commit()
+    several = len(charges) > 1
+    return "\n".join([
+        f"{MARK} {texts['there_many' if several else 'there_one']}", *lines,
+        texts["choose_many" if several else "choose_one"],
+    ])
+
+
+async def _choice(session: AsyncSession, text: str) -> Optional[tuple[Purchase, Optional[uuid.UUID]]]:
+    """The purchase that was waiting and the charge the message picks for it
+    (none: it is another purchase), when the message answers that question.
+    The question is closed by its answer."""
+    said = text.strip().strip(".!").lower()
+    if said not in _ANOTHER and not said.isdigit():
+        return None
+    setting = await session.get(AppSetting, _CHOICE_KEY, populate_existing=True, with_for_update=True)
+    if setting is None:
+        return None
+    waiting = json.loads(setting.value)
+    if _now() - datetime.fromisoformat(waiting["asked"]) > CHOICE_LASTS:
+        await session.delete(setting)
+        await session.commit()
+        return None
+    charges = [uuid.UUID(charge) for charge in waiting["charges"]]
+    if said.isdigit() and not 1 <= int(said) <= len(charges):
+        return None
+    kept = waiting["purchase"]
+    purchase = Purchase(
+        amount=Decimal(kept["amount"]), installments=kept["installments"],
+        account_id=uuid.UUID(kept["account_id"]), category_id=uuid.UUID(kept["category_id"]),
+        description=kept["description"], on=date.fromisoformat(kept["on"]),
+    )
+    # Deleted with what the answer stores, in the one commit: a failure leaves it to be answered again.
+    await session.delete(setting)
+    return purchase, (charges[int(said) - 1] if said.isdigit() else None)
+
+
 async def _tell(
-    session: AsyncSession, speaker: _Speaker, purchase: Purchase, accounts: list[Named], categories: list[Named]
+    session: AsyncSession, speaker: _Speaker, purchase: Purchase, accounts: list[Named], categories: list[Named],
+    *, charge_id: Optional[uuid.UUID] = None, is_new: bool = False,
 ) -> str:
     texts = _TEXTS[speaker.locale]
     told = await told_purchase_service.tell(
         session, speaker.workspace_id, speaker.user_id,
         account_id=purchase.account_id, category_id=purchase.category_id, description=purchase.description,
         amount=purchase.amount, installments=purchase.installments, on=purchase.on,
+        transaction_id=charge_id, is_new=is_new,
     )
-    category = next(choice.name for choice in categories if choice.id == purchase.category_id)
-    account = next(choice.name for choice in accounts if choice.id == purchase.account_id)
-    if len(told.already_there) > 1:
-        # Which one it is, the person says on the screen: nothing is guessed.
-        return f"{MARK} {texts['several'].format(count=len(told.already_there))}"
     if told.already_there:
-        told = await told_purchase_service.tell(
-            session, speaker.workspace_id, speaker.user_id,
-            account_id=purchase.account_id, category_id=purchase.category_id, description=purchase.description,
-            amount=purchase.amount, installments=purchase.installments, on=purchase.on,
-            transaction_id=told.already_there[0].id,
-        )
+        # Which one it is, or that it is none, the person says: nothing is guessed.
+        return await _ask_which(session, speaker, purchase, told.already_there)
+    # Stored from here on: whatever fails below, the person is not told to write it again.
+    try:
+        return await _said(session, speaker, purchase, told.rows[0], accounts, categories, named=charge_id is not None)
+    except Exception as exc:
+        logger.warning("A purchase told in the WhatsApp group was recorded, its answer failed (%s)", type(exc).__name__)
+        await session.rollback()
+        return f"{MARK} {texts['recorded_only'].format(description=purchase.description)}"
+
+
+async def _said(
+    session: AsyncSession, speaker: _Speaker, purchase: Purchase, first: Transaction,
+    accounts: list[Named], categories: list[Named], *, named: bool,
+) -> str:
+    texts = _TEXTS[speaker.locale]
+    category = next((choice.name for choice in categories if choice.id == purchase.category_id), "")
+    account = next((choice.name for choice in accounts if choice.id == purchase.account_id), "")
+    await session.refresh(first)
+    if named:
         said = texts["named"].format(description=purchase.description, category=category)
     else:
-        first = told.rows[0]
-        await session.refresh(first)
         price = money(purchase.amount, first.currency, speaker.locale)
         if purchase.installments > 1:
             price = texts["in_parts"].format(amount=price, installments=purchase.installments)
@@ -283,8 +378,6 @@ async def _tell(
         said = texts["recorded"].format(
             description=purchase.description, price=price, account=account, category=category, day=day,
         )
-    first = told.rows[0]
-    await session.refresh(first)
     month = await month_leftover_service.month_leftover(
         session, speaker.workspace_id, speaker.user_id, first.effective_date
     )
@@ -295,15 +388,21 @@ async def answer(session: AsyncSession, text: str) -> Optional[str]:
     """What to say back to a message written in the group, or nothing."""
     first = text.strip().split(maxsplit=1)[0].strip("?!.").lower() if text.strip() else ""
     asks_help = first in _ASKS_HELP or text.strip() == "?"
-    if not (is_purchase(text) or first in _ASKS_LEFTOVER or asks_help):
-        return None
     if first in _ASKS_LEFTOVER:
         return await digest(session)
+    chosen = None if is_purchase(text) or asks_help else await _choice(session, text)
+    if not (is_purchase(text) or asks_help or chosen):
+        return None
 
     speaker = await _speaker(session)
     async with bound(session, speaker.workspace_id), use_timezone(session, speaker.workspace_id):
         accounts = await _accounts(session, speaker.workspace_id)
         categories = await _categories(session, speaker.workspace_id)
+        if chosen:
+            purchase, charge_id = chosen
+            return await _tell(
+                session, speaker, purchase, accounts, categories, charge_id=charge_id, is_new=charge_id is None,
+            )
         if asks_help:
             return f"{MARK} {_example('help', speaker, accounts, categories)}"
         purchase = read(text, accounts=accounts, categories=categories, today=app_today())

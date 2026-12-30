@@ -31,8 +31,11 @@ _PREFIX = 4
 _MONEY = r"(?:\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
 _TIMES = re.compile(r"^(\d{1,3})x$")
 _NUMBER = re.compile(r"^\d{1,3}$")
+_DAY = re.compile(r"^\d{1,2}$")
 _PRICE = re.compile(rf"^(?:r\$)?({_MONEY})$")
-_DAY_MONTH = re.compile(r"^(\d{1,2})/(\d{1,2})$")
+_DATE = re.compile(r"^(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?$")
+#: A day further back than this was not meant: "31/12" written on the 30th is tomorrow, not a year ago.
+_FAR = timedelta(days=90)
 
 
 @dataclass(frozen=True)
@@ -56,7 +59,8 @@ class Purchase:
 
 @dataclass(frozen=True)
 class Unclear:
-    """What the message has to say and does not: "amount", "account", "category"."""
+    """What the message has to say and does not, or says in a way that cannot
+    be read: "amount", "account", "category", "day"."""
 
     missing: tuple[str, ...]
 
@@ -119,56 +123,90 @@ class _Message:
         return " ".join(self.words[position] for position in kept)
 
 
-def _installments(message: _Message) -> tuple[int, Optional[Decimal]]:
-    """How many, and the price of each when the message says "3x de 100"."""
+@dataclass(frozen=True)
+class _Parts:
+    count: int = 1
+    #: The price of each, when the message says "3x de 100".
+    each: Optional[Decimal] = None
+    #: "3x 100": the price of each, or the whole? Not guessed.
+    unclear: bool = False
+
+
+def _installments(message: _Message) -> _Parts:
     for position, word in enumerate(message.plain):
         if not message.left[position]:
             continue
+        after = position + 1
         if times := _TIMES.match(word):
-            message.take(position)
-            each = None
-            if message.open_at(position + 1) and message.plain[position + 1] == "de" and message.open_at(position + 2):
-                if price := _PRICE.match(message.plain[position + 2]):
-                    each = _money(price.group(1))
-                    message.take(position + 1, position + 2)
-            return int(times.group(1)), each
-        following = message.plain[position + 1] if message.open_at(position + 1) else ""
-        if _NUMBER.match(word) and following in {"vezes", "parcelas", "times", "installments"}:
-            message.take(position, position + 1)
-            return int(word), None
-    return 1, None
+            count = int(times.group(1))
+        elif (
+            _NUMBER.match(word) and message.open_at(after)
+            and message.plain[after] in {"vezes", "parcelas", "times", "installments"}
+        ):
+            count = int(word)
+            after += 1
+        else:
+            continue
+        message.take(*range(position, after))
+        said_each = message.open_at(after) and message.plain[after] in {"de", "of"}
+        price_at = after + 1 if said_each else after
+        price = _PRICE.match(message.plain[price_at]) if message.open_at(price_at) else None
+        if price is None:
+            return _Parts(count)
+        message.take(*range(after, price_at + 1))
+        if message.open_at(price_at + 1) and message.plain[price_at + 1] in _COINS:
+            message.take(price_at + 1)
+        return _Parts(count, _money(price.group(1)), unclear=not said_each)
+    return _Parts()
 
 
-def _day(message: _Message, today: date) -> date:
+def _day(message: _Message, today: date) -> Optional[date]:
+    """The day the message says, today when it says none, nothing when it says one that cannot be read."""
     for position, word in enumerate(message.plain):
         if not message.left[position]:
             continue
         if word in _DAYS_BACK:
             message.take(position)
             return today - timedelta(days=_DAYS_BACK[word])
-        if word in {"dia", "day"} and message.open_at(position + 1) and _NUMBER.match(message.plain[position + 1]):
-            if found := _last(today, int(message.plain[position + 1]), None):
+        if word in {"dia", "day"} and message.open_at(position + 1):
+            following = message.plain[position + 1]
+            if _DAY.match(following):
                 message.take(position, position + 1)
-                return found
-        if written := _DAY_MONTH.match(word):
-            if found := _last(today, int(written.group(1)), int(written.group(2))):
-                message.take(position)
-                return found
+                return _near(today, _last(today, int(following)))
+            if written := _DATE.match(following):
+                message.take(position, position + 1)
+                return _near(today, _written(today, written))
+        if written := _DATE.match(word):
+            message.take(position)
+            return _near(today, _written(today, written))
     return today
 
 
-def _last(today: date, day: int, month: Optional[int]) -> Optional[date]:
-    """The last time it was this day, today included: a purchase is never ahead."""
-    year = today.year
-    if month is None:
-        month = today.month
-        if day > today.day:
-            month, year = (12, year - 1) if month == 1 else (month - 1, year)
+def _last(today: date, day: int) -> Optional[date]:
+    """The last time it was this day of the month, today included."""
+    month, year = today.month, today.year
+    if day > today.day:
+        month, year = (12, year - 1) if month == 1 else (month - 1, year)
     try:
-        found = date(year, month, day)
+        return date(year, month, day)
     except ValueError:
         return None
-    return found.replace(year=year - 1) if found > today else found
+
+
+def _written(today: date, written: re.Match[str]) -> Optional[date]:
+    day, month, year = int(written.group(1)), int(written.group(2)), written.group(3)
+    try:
+        if year is not None:
+            return date(int(year) + (2000 if len(year) == 2 else 0), month, day)
+        found = date(today.year, month, day)
+        return found.replace(year=today.year - 1) if found > today else found
+    except ValueError:
+        return None
+
+
+def _near(today: date, found: Optional[date]) -> Optional[date]:
+    """A purchase is never ahead, and one from long ago was mistyped."""
+    return found if found is not None and today - _FAR <= found <= today else None
 
 
 def _price(message: _Message) -> Optional[Decimal]:
@@ -181,20 +219,27 @@ def _price(message: _Message) -> Optional[Decimal]:
     return None
 
 
+def _same(first: Named, second: Named) -> bool:
+    return _plain(first.name) == _plain(second.name)
+
+
 def _named(message: _Message, choices: list[Named], *, by_start: bool) -> Optional[Named]:
     """The one the message names. A longer name wins over a shorter, a card
-    over an account of the same name; two that fit alike are no answer."""
-    by_length = sorted(choices, key=lambda choice: -len(_words(choice.name)))
-    for choice in by_length:
+    over an account of the same name; two that fit alike, or two named in the
+    same message, are no answer."""
+    for choice in sorted(choices, key=lambda choice: -len(_words(choice.name))):
         name = [_plain(word) for word in _words(choice.name)]
         start = message.find(name) if name else None
         if start is None:
             continue
-        alike = [other for other in choices if [_plain(word) for word in _words(other.name)] == name]
+        alike = [other for other in choices if _same(other, choice)]
         cards = [other for other in alike if other.is_card]
         if len(alike) > 1 and len(cards) != 1:
             return None
         message.take(*range(start, start + len(name)))
+        for other in choices:
+            if not _same(other, choice) and message.find([_plain(word) for word in _words(other.name)]) is not None:
+                return None
         return cards[0] if len(alike) > 1 else choice
     if not by_start:
         return None
@@ -215,26 +260,32 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
     if message.words and message.plain[0] in _VERBS:
         message.take(0)
 
-    installments, each = _installments(message)
+    parts = _installments(message)
     on = _day(message, today)
-    amount = each * installments if each is not None else _price(message)
+    amount = _price(message)
+    if parts.each is not None:
+        whole = parts.each * parts.count
+        # A whole price said too has to agree with the parts.
+        amount = whole if not parts.unclear and amount in (None, whole) else None
     account = _named(message, accounts, by_start=False)
     category = _named(message, categories, by_start=True)
 
     missing = []
     # Each part is at least a cent, as when it is told on the screen.
-    if amount is None or amount <= 0 or installments < 1 or amount * 100 < installments:
+    if amount is None or amount <= 0 or parts.count < 1 or amount * 100 < parts.count:
         missing.append("amount")
     if account is None:
         missing.append("account")
     if category is None:
         missing.append("category")
-    if missing or amount is None or account is None or category is None:
+    if on is None:
+        missing.append("day")
+    if missing or amount is None or account is None or category is None or on is None:
         return Unclear(tuple(missing))
 
     return Purchase(
         amount=amount.quantize(Decimal("0.01")),
-        installments=installments,
+        installments=parts.count,
         account_id=account.id,
         category_id=category.id,
         description=message.rest() or category.name,
