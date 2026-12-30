@@ -27,6 +27,11 @@ if TYPE_CHECKING:
 #: to the one the sync gave.
 USER_EDITED_KEY = "securo_user_edited"
 
+#: Mark a purchase the person told before the bank did carries in `raw_data`
+#: (ADR 9004). It stays once the charge joined, so the same charge is not
+#: offered for another purchase.
+TOLD_KEY = "securo_told_purchase"
+
 #: Key a stored row carries in `raw_data`: the statement rows it stands for,
 #: each as {"external_id", "date", "description"}. A row a sync adopted from
 #: an import keeps there the FITID the sync replaced, and a synced row an

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.app_clock import app_today
 from app.core.money import split_price
 from app.models.account import Account
-from app.models.transaction import Transaction
+from app.models.transaction import TOLD_KEY, Transaction
 from app.providers.base import TransactionData
 from app.services import account_service, category_service, transaction_service
 from app.services.credit_card_service import apply_effective_date
@@ -25,10 +25,6 @@ from app.services.fx_rate_service import stamp_primary_amount
 from app.services.purchase_question_service import bought_on, later_installments
 from app.services.recurring_transaction_service import _advance_date
 from app.services.text_similarity import token_overlap
-
-#: Key of the mark in `raw_data`. It stays once the charge joined, so the
-#: same charge is not offered for another purchase.
-TOLD_KEY = "securo_told_purchase"
 
 _DAYS_APART = timedelta(days=3)
 
@@ -165,7 +161,7 @@ async def find_for_charge(session: AsyncSession, account: Account, charge: Trans
     if charge.type != "debit" or charged is None:
         return None
     told = [row for row in await _told_on(session, account) if _same_part(row, charge)]
-    begun = await _series_begun(session, told, charge)
+    begun = await _series_begun(session, account, told, charge)
     near = [
         row
         for row in told
@@ -200,6 +196,7 @@ def _unclaimed():
         Transaction.external_id.is_(None),
         Transaction.type == "debit",
         Transaction.is_ignored.is_(False),
+        Transaction.transfer_pair_id.is_(None),
         Transaction.raw_data[TOLD_KEY].as_boolean().is_(True),
     )
 
@@ -212,19 +209,31 @@ def _charged(charge: TransactionData, currency: str) -> Optional[Decimal]:
 
 
 async def _series_begun(
-    session: AsyncSession, rows: list[Transaction], charge: TransactionData
+    session: AsyncSession, account: Account, rows: list[Transaction], charge: TransactionData
 ) -> set[Optional[uuid.UUID]]:
-    """The series of `rows` already joined by a charge from the same store.
-    Their next installments are recognised on any day: banks move them."""
+    """The series of `rows` already joined by a charge of the same store and
+    price. Their next installments are recognised on any day: banks move them."""
     series = {row.installment_series_id for row in rows if row.installment_series_id is not None}
     if not series:
         return set()
     joined = await session.execute(
-        select(Transaction.installment_series_id, Transaction.original_description).where(
+        select(Transaction).where(
             Transaction.installment_series_id.in_(series), Transaction.external_id.is_not(None)
         )
     )
-    return {found for found, text in joined if _store(text) == _store(charge.description)}
+    charged = _charged(charge, account.currency)
+    return {
+        row.installment_series_id
+        for row in joined.scalars()
+        if _store(row.original_description) == _store(charge.description)
+        and (paid := _paid(row, account)) is not None
+        and charged is not None
+        and _is_price(paid, charged, charge.total_installments)
+    }
+
+
+def _paid(row: Transaction, account: Account) -> Optional[Decimal]:
+    return row.amount if row.currency == account.currency else row.amount_account
 
 
 def _store(text: Optional[str]) -> str:
@@ -274,7 +283,7 @@ async def _charges_there(
     )
     found = []
     for row in rows.scalars():
-        charged = row.amount if row.currency == account.currency else row.amount_account
+        charged = _paid(row, account)
         if charged is None or (isinstance(row.raw_data, dict) and row.raw_data.get(TOLD_KEY)):
             continue
         if _is_price(parts[0], charged, len(parts)) or _has_fee(account, parts[0], charged, len(parts)):

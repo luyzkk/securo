@@ -16,7 +16,8 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 - **A told purchase is an ordinary manual entry with a mark** (`TOLD_KEY` in `raw_data`). Every total, month and bill counts it with no new rule, and there is no migration. `tell` in `backend/app/services/told_purchase_service.py` splits an installment purchase into its rows, the first posted and the others pending.
 - **The sync joins the charge by account, day and amount, not by text.** `find_for_charge` accepts up to 3 days apart, the same installment and the same price, in what the account paid. The text only picks between two told alike.
 - **It runs last**, on a charge that is not a row already held, the other half of a pending one, a generated recurring bill or a bill due. Those are recognised by more than the amount.
-- **Once one installment joined, the next ones of the same store join on any day.** Banks move a billed installment by weeks, and some send its own day as the purchase day.
+- **Until its charge comes it is never half of a transfer**: the person said it is a purchase, and money of the same amount received in another account says nothing about it.
+- **Once one installment joined, the next ones of the same store and price join on any day.** Banks move a billed installment by weeks, and some send its own day as the purchase day.
 - **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own.
 - **Charges that may be a told purchase are looked at last** (`in_joining_order`): the first installment before the next, the exact price before one with a fee. Otherwise the order the bank lists them in would change the total.
 - **What it was is the person's; what was charged is the bank's.** The description and the category stay. The amount, the date, the installment dates, the status and the bill become the bank's.
@@ -27,7 +28,8 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 
 ## Consequences
 
-- With two purchases of about the same price on the same card within 3 days, a charge can take the wrong one's description. Each charge takes one purchase, so the total stays right.
+- With two purchases of about the same price on the same card within 3 days, a charge can take the wrong one's description. Each charge takes one purchase, so the total stays right. The same goes for a transfer to another account of theirs.
+- On a debit card whose purchases the bank also lists on the account, the copy set aside is the card's, which holds the description and the category.
 - A purchase whose charge differs by more than the fee, or arrives more than 3 days apart, stays in the waiting list and counts together with the charge until it is deleted. The screen says so.
 - A purchase split between people keeps the shares it was given when the bank's amount differs, as with any amount a sync corrects.
 - Telling a purchase that is also a recurring bill counts it twice: the charge goes to the bill.

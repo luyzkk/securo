@@ -42,7 +42,7 @@ from app.models.collection import collection_asset_groups
 from app.models.credit_card_bill import CreditCardBill
 from app.models.payee import Payee, PayeeMapping
 from app.models.rule import Rule
-from app.models.transaction import USER_EDITED_KEY, Transaction, with_statement_row
+from app.models.transaction import TOLD_KEY, USER_EDITED_KEY, Transaction, with_statement_row
 from app.models.transaction_attachment import TransactionAttachment
 from app.models.transaction_split import TransactionSplit
 from app.models.transaction_category_line import TransactionCategoryLine
@@ -115,7 +115,7 @@ from app.services.payee_service import (
     get_or_create_payee,
     parse_sync_tax_id,
 )
-from app.services.told_purchase_service import TOLD_KEY, find_for_charge, in_joining_order
+from app.services.told_purchase_service import find_for_charge, in_joining_order
 from app.services.transaction_match_service import find_unique_transaction_match
 from app.services.workspace_status_service import (
     SUSPENDED_DETAIL,

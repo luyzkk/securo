@@ -61,7 +61,7 @@ from app.models.mortgage_payment_allocation import (
     MORTGAGE_PRINCIPAL_SOURCE,
     MortgagePaymentAllocation,
 )
-from app.models.transaction import Transaction
+from app.models.transaction import TOLD_KEY, Transaction
 from app.services import reconciliation_policy, reimbursement_service
 from app.services import reconciliation_rule_service as rule_service
 from app.services import reconciliation_suggestion_service as suggestions
@@ -275,8 +275,13 @@ async def _pool(
     return [
         tx
         for tx in result.scalars().all()
-        if not _excluded_leg(tx, accounts.get(tx.account_id), excluded)
+        if not _excluded_leg(tx, accounts.get(tx.account_id), excluded) and not _waits_for_its_charge(tx)
     ]
+
+
+def _waits_for_its_charge(tx: Transaction) -> bool:
+    """The person said it is a purchase, and the bank has not shown otherwise."""
+    return tx.external_id is None and isinstance(tx.raw_data, dict) and bool(tx.raw_data.get(TOLD_KEY))
 
 
 class _PairTaken(Exception):

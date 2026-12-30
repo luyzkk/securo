@@ -630,16 +630,38 @@ async def test_picking_a_charge_leaves_its_refund_alone(session: AsyncSession, c
     assert [row.description for row in await _rows(session, card)] == ["Corner shop", "REFUND"]
 
 
+async def _beside(session: AsyncSession, first: Account, kind: str) -> Account:
+    """Another account of the same connection."""
+    account = Account(
+        user_id=first.user_id, workspace_id=first.workspace_id, connection_id=first.connection_id, name="Other",
+        type=kind, external_id="acc-2", balance=Decimal("0"), currency="BRL",
+    )
+    session.add(account)
+    await session.commit()
+    return account
+
+
+async def _sync_both(session: AsyncSession, first: Account, second: Account, feeds: dict[str, list[TransactionData]]):
+    provider = AsyncMock()
+    provider.refresh_credentials = AsyncMock(return_value={"token": "t"})
+    provider.get_accounts = AsyncMock(return_value=[
+        AccountData(external_id=external_id, name=external_id, type=account.type, balance=Decimal("0"), currency="BRL")
+        for external_id, account in (("acc-1", first), ("acc-2", second))
+    ])
+    provider.get_transactions = AsyncMock(side_effect=lambda _, external_id, *args, **kwargs: feeds.get(external_id, []))
+    provider.get_bills = AsyncMock(return_value=[])
+    assert first.connection_id is not None
+    with patch("app.services.connection_service.get_provider", return_value=provider):
+        await sync_connection(session, first.connection_id, first.workspace_id, first.user_id)
+    await session.refresh(first)
+    await session.refresh(second)
+
+
 async def test_the_copy_a_debit_card_leaves_on_the_account_is_still_set_aside(
     session: AsyncSession, test_user: User, test_workspace: Workspace, groceries: Category
 ):
     checking = await _connected(session, test_user, test_workspace, "checking")
-    debit_card = Account(
-        user_id=test_user.id, workspace_id=test_workspace.id, connection_id=checking.connection_id, name="Debit card",
-        type="credit_card", external_id="acc-2", balance=Decimal("0"), currency="BRL",
-    )
-    session.add(debit_card)
-    await session.commit()
+    debit_card = await _beside(session, checking, "credit_card")
     await _tell(session, debit_card, groceries, "40")
 
     def feed() -> list[TransactionData]:
@@ -648,20 +670,59 @@ async def test_the_copy_a_debit_card_leaves_on_the_account_is_still_set_aside(
             for amount, store in (("40", "PADARIA CENTRAL"), ("7", "FARMACIA SOL"), ("9", "LIVRARIA LUA"))
         ]
 
-    feeds = {"acc-1": feed(), "acc-2": feed()}
-    provider = AsyncMock()
-    provider.refresh_credentials = AsyncMock(return_value={"token": "t"})
-    provider.get_accounts = AsyncMock(return_value=[
-        AccountData(external_id="acc-1", name="Connected", type="checking", balance=Decimal("0"), currency="BRL"),
-        AccountData(external_id="acc-2", name="Debit card", type="credit_card", balance=Decimal("0"), currency="BRL"),
-    ])
-    provider.get_transactions = AsyncMock(side_effect=lambda _, external_id, *args, **kwargs: feeds[external_id])
-    provider.get_bills = AsyncMock(return_value=[])
-    assert checking.connection_id is not None
-    with patch("app.services.connection_service.get_provider", return_value=provider):
-        await sync_connection(session, checking.connection_id, test_workspace.id, test_user.id)
+    await _sync_both(session, checking, debit_card, {"acc-1": feed(), "acc-2": feed()})
 
-    await session.refresh(checking)
-    await session.refresh(debit_card)
     counted = [row for account in (checking, debit_card) for row in await _rows(session, account) if not row.is_ignored]
     assert sorted(row.amount for row in counted) == [7, 9, 40]
+
+
+async def test_money_received_elsewhere_does_not_turn_it_into_a_transfer(
+    session: AsyncSession, client: AsyncClient, auth_headers, test_user: User, test_workspace: Workspace,
+    groceries: Category,
+):
+    checking = await _connected(session, test_user, test_workspace, "checking")
+    other = await _beside(session, checking, "checking")
+    await _tell(session, checking, groceries, "100")
+    received = _charge("100", description="RECEIVED FROM SOMEONE", type="credit")
+
+    await _sync_both(session, checking, other, {"acc-2": [received]})
+
+    [told] = await _rows(session, checking)
+    assert told.transfer_pair_id is None
+    [left] = await _waiting(client, auth_headers)
+    await client.post(
+        "/api/transactions/bulk-delete", json={"transaction_ids": left["transaction_ids"]}, headers=auth_headers
+    )
+    assert [row.external_id for row in await _rows(session, other)] == [received.external_id]
+
+
+async def test_one_the_person_made_a_transfer_waits_for_nothing(
+    session: AsyncSession, client: AsyncClient, auth_headers, card: Account, groceries: Category
+):
+    told = await _tell(session, card, groceries, "100")
+    told.rows[0].transfer_pair_id = uuid.uuid4()
+    await session.commit()
+
+    assert await _waiting(client, auth_headers) == []
+
+
+async def test_another_purchase_through_the_same_wallet_is_not_the_next_installment(
+    session: AsyncSession, card: Account, groceries: Category
+):
+    await _tell(session, card, groceries, "300", installments=3)
+
+    def part(number: int, amount: str, days: int) -> TransactionData:
+        return _charge(
+            amount, app_today() + timedelta(days=days), description=f"{WALLET} {number}/3",
+            installment_number=number, total_installments=3,
+        )
+
+    first, another, second = part(1, "110", 0), part(2, "120", 20), part(2, "110", 50)
+    await _sync(session, card, [first])
+    await _sync(session, card, [first, another])
+    await _sync(session, card, [first, another, second])
+
+    names = {row.external_id: row.description for row in await _rows(session, card) if row.external_id}
+    assert names == {
+        first.external_id: "Corner shop", another.external_id: another.description, second.external_id: "Corner shop",
+    }
