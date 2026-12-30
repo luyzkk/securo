@@ -90,7 +90,7 @@ from app.services.asset_group_service import (
     _unique_default_name,
     ensure_group_for_connection,
 )
-from app.services.credit_card_service import apply_effective_date
+from app.services.credit_card_service import announced_bill_month, apply_effective_date
 from app.services.rule_engine import merge_notes
 from app.services.rule_service import (
     apply_rules_to_settled_transaction,
@@ -4364,12 +4364,14 @@ def _relink_bill(
     A manual cycle override (effective_bill_date) wins: bill_id and
     effective_date stay as the user set them.
     """
-    if not txn_data.bill_external_id or transaction.effective_bill_date is not None:
+    if transaction.effective_bill_date is not None:
         return
-    bill = bills_by_external_id.get(txn_data.bill_external_id)
+    bill = bills_by_external_id.get(txn_data.bill_external_id) if txn_data.bill_external_id else None
     if bill is not None and transaction.bill_id != bill.id:
         transaction.bill_id = bill.id
         apply_effective_date(transaction, account, bill_due_date=bill.due_date)
+    elif transaction.bill_id is None and announced_bill_month(transaction.raw_data) is not None:
+        apply_effective_date(transaction, account)
 
 
 # Card purchases post within a bill cycle or two. A row still pending after

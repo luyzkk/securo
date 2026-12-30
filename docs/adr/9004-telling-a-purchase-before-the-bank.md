@@ -18,7 +18,7 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 - **It runs last**, on a charge that is not a row already held, the other half of a pending one, a generated recurring bill or a bill due. Those are recognised by more than the amount.
 - **Until its charge comes it is never half of a transfer**: the person said it is a purchase, and money of the same amount received in another account says nothing about it.
 - **Once one installment joined, the next ones of the same store and price join on any day.** Banks move a billed installment by weeks, and some send its own day as the purchase day.
-- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own.
+- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own, and up to 40% on a charge the bank puts on a later bill ([9005](9005-the-bill-the-bank-announces.md)).
 - **Charges that may be a told purchase are looked at last** (`in_joining_order`): the first installment before the next, the exact price before one with a fee. Otherwise the order the bank lists them in would change the total.
 - **What it was is the person's; what was charged is the bank's.** The description and the category stay. The amount, the date, the installment dates, the status and the bill become the bank's.
 - **When the bank came first, the person decides.** `tell` stores nothing and answers with the charges it may be. They pick one, which takes the description and the category, with its later installments, or say it is another purchase.

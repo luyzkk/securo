@@ -77,7 +77,9 @@ def apply_effective_date(transaction, account, *, bill_due_date: Optional[date] 
        disagree with (issue #92's LucasFidelis suggestion).
     2. `bill_due_date` — bank-truth from Pluggy /bills (passed in by the
        sync layer when a bill is linked).
-    3. Cycle math from `account.statement_close_day` / `payment_due_day`.
+    3. The bill the bank announces in `raw_data`, when it is later than the
+       cycle's (ADR 9005).
+    4. Cycle math from `account.statement_close_day` / `payment_due_day`.
 
     For non-CC accounts, effective_date is always equal to `date`.
 
@@ -93,13 +95,39 @@ def apply_effective_date(transaction, account, *, bill_due_date: Optional[date] 
         if bill_due_date is not None:
             transaction.effective_date = bill_due_date
         else:
-            transaction.effective_date = compute_effective_date(
+            transaction.effective_date = unbilled_due_date(
                 transaction.date,
                 getattr(account, "statement_close_day", None),
                 getattr(account, "payment_due_day", None),
+                getattr(transaction, "raw_data", None),
             )
     else:
         transaction.effective_date = transaction.date
+
+
+def announced_bill_month(raw_data) -> Optional[date]:
+    """First day of the month the bank says the purchase's bill is due in, as
+    Pluggy sends it before that bill closes."""
+    details = raw_data.get("creditCardMetadata") if isinstance(raw_data, dict) else None
+    month = details.get("billForecastDate") if isinstance(details, dict) else None
+    if not isinstance(month, str):
+        return None
+    try:
+        return date.fromisoformat(f"{month[:7]}-01")
+    except ValueError:
+        return None
+
+
+def unbilled_due_date(
+    tx_date: date, statement_close_day: Optional[int], payment_due_day: Optional[int], raw_data
+) -> date:
+    """Due date of the bill a purchase no closed bill holds yet will be paid on:
+    its cycle's, or the later one it was postponed to (ADR 9005)."""
+    due = compute_effective_date(tx_date, statement_close_day, payment_due_day)
+    month = announced_bill_month(raw_data)
+    if not statement_close_day or not payment_due_day or month is None or month <= due:
+        return due
+    return _clamp_day(month.year, month.month, payment_due_day)
 
 
 def compute_effective_date(

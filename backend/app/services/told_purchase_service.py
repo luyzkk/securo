@@ -20,7 +20,7 @@ from app.models.account import Account
 from app.models.transaction import TOLD_KEY, Transaction
 from app.providers.base import TransactionData
 from app.services import account_service, category_service, transaction_service
-from app.services.credit_card_service import apply_effective_date
+from app.services.credit_card_service import apply_effective_date, compute_effective_date, unbilled_due_date
 from app.services.fx_rate_service import stamp_primary_amount
 from app.services.purchase_question_service import bought_on, later_installments
 from app.services.recurring_transaction_service import _advance_date
@@ -29,9 +29,11 @@ from app.services.text_similarity import token_overlap
 _DAYS_APART = timedelta(days=3)
 
 #: How much more than the price told a card may charge: a wallet paid by card
-#: adds its fee, larger when it is paid in installments.
+#: adds its fee, larger when it is paid in installments, and larger still when
+#: the bank puts it on a later bill.
 _FEE_AT_ONCE = Decimal("0.10")
 _FEE_IN_INSTALLMENTS = Decimal("0.25")
+_FEE_POSTPONED = Decimal("0.40")
 
 
 class NotFoundError(LookupError):
@@ -145,7 +147,7 @@ async def in_joining_order(
             return (0, False)
         if any(_is_price(price, charged, charge.total_installments) for price in same):
             return (charge.installment_number or 1, False)
-        if any(_has_fee(account, price, charged, charge.total_installments) for price in same):
+        if any(_has_fee(account, price, charged, charge) for price in same):
             return (charge.installment_number or 1, True)
         return (0, False)
 
@@ -168,7 +170,7 @@ async def find_for_charge(session: AsyncSession, account: Account, charge: Trans
         if (row.installment_series_id in begun or _agrees(row, charge))
         and (
             _is_price(row.amount, charged, charge.total_installments)
-            or _has_fee(account, row.amount, charged, charge.total_installments)
+            or _has_fee(account, row.amount, charged, charge)
         )
     ]
     return min(near, default=None, key=lambda row: (
@@ -256,11 +258,19 @@ def _is_price(told: Decimal, charged: Decimal, installments: Optional[int]) -> b
     return abs(charged - told) <= spare
 
 
-def _has_fee(account: Account, told: Decimal, charged: Decimal, installments: Optional[int]) -> bool:
+def _has_fee(account: Account, told: Decimal, charged: Decimal, charge: TransactionData | Transaction) -> bool:
     if account.type != "credit_card":
         return False
-    most = _FEE_IN_INSTALLMENTS if (installments or 1) > 1 else _FEE_AT_ONCE
+    if _is_postponed(account, charge):
+        most = _FEE_POSTPONED
+    else:
+        most = _FEE_IN_INSTALLMENTS if (charge.total_installments or 1) > 1 else _FEE_AT_ONCE
     return told < charged <= told * (1 + most)
+
+
+def _is_postponed(account: Account, charge: TransactionData | Transaction) -> bool:
+    days = (account.statement_close_day, account.payment_due_day)
+    return unbilled_due_date(charge.date, *days, charge.raw_data) > compute_effective_date(charge.date, *days)
 
 
 async def _charges_there(
@@ -286,7 +296,7 @@ async def _charges_there(
         charged = _paid(row, account)
         if charged is None or (isinstance(row.raw_data, dict) and row.raw_data.get(TOLD_KEY)):
             continue
-        if _is_price(parts[0], charged, len(parts)) or _has_fee(account, parts[0], charged, len(parts)):
+        if _is_price(parts[0], charged, len(parts)) or _has_fee(account, parts[0], charged, row):
             found.append((abs(charged - parts[0]), abs(bought_on(row) - on), row))
     return [row for _, _, row in sorted(found, key=lambda each: each[:2])]
 
