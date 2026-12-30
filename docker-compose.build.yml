@@ -10,6 +10,16 @@
 x-backend: &backend
   image: securo-backend:local
   build: ./backend
+  # What docker-compose.yml passes and docker-compose.prod.yml doesn't, so an
+  # instance that moves from one to the other keeps its settings.
+  environment:
+    # Empty makes the backend use http://localhost:$FRONTEND_PORT.
+    FRONTEND_URL: ${FRONTEND_URL:-}
+    FRONTEND_PORT: ${FRONTEND_PORT:-3000}
+    WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-Securo}
+    WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+    WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-}
+    AGENTS_EXTERNAL_MCP_URL: ${AGENTS_EXTERNAL_MCP_URL:-}
 
 services:
   migrate: *backend
@@ -17,9 +27,18 @@ services:
   celery-worker: *backend
   celery-beat: *backend
   mcp-server: *backend
-  plugins-runner: *backend
-  plugins-egress: *backend
+
+  # These two get none of the backend's settings on purpose.
+  plugins-runner: &plugins
+    image: securo-backend:local
+    build: ./backend
+  plugins-egress: *plugins
 
   frontend:
     image: securo-frontend:local
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # The image has no git to read the version from, and would otherwise
+        # show the original project's latest release.
+        VITE_APP_VERSION: ${VITE_APP_VERSION:-local}

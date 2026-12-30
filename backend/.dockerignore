@@ -9,3 +9,6 @@ htmlcov/
 .env
 *.egg-info/
 secrets/
+# Left by the development stack, which mounts this folder.
+data/
+celerybeat-schedule*
