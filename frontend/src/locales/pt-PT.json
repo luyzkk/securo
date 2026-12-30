@@ -1971,6 +1971,7 @@
     "description": "Conta de imediato. Quando a cobrança do banco chegar, junta-se a esta compra e nada conta duas vezes.",
     "what": "O que foi e onde",
     "payment": "Como pagou",
+    "notConnected": "Esta conta não tem ligação ao banco. Se importar o extrato dela, a cobrança não se junta a esta compra.",
     "accountsFailed": "Não foi possível carregar as suas contas.",
     "notAhead": "Escolha hoje ou um dia que já passou.",
     "save": "Guardar compra",

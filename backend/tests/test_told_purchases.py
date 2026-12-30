@@ -15,6 +15,7 @@ from app.core.app_clock import app_today
 from app.models.account import Account
 from app.models.bank_connection import BankConnection
 from app.models.category import Category
+from app.models.recurring_transaction import RecurringTransaction
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -395,3 +396,129 @@ async def test_takes_the_bill_the_bank_names(session: AsyncSession, card: Accoun
 
     [row] = await _rows(session, card)
     assert row.effective_date == due
+
+
+async def test_an_ignored_one_takes_no_charge(session: AsyncSession, card: Account, groceries: Category):
+    told = await _tell(session, card, groceries, "100")
+    told.rows[0].is_ignored = True
+    await session.commit()
+
+    await _sync(session, card, [_charge("100"), _charge("105")])
+
+    assert sorted(row.amount for row in await _rows(session, card) if row.external_id) == [100, 105]
+
+
+async def test_a_bill_paid_by_the_charge_goes_first(session: AsyncSession, card: Account, groceries: Category):
+    bill = RecurringTransaction(
+        user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, description="Streaming",
+        amount=Decimal("55"), currency="BRL", type="debit", frequency="monthly",
+        start_date=app_today(), next_occurrence=app_today() + timedelta(days=30),
+    )
+    session.add(bill)
+    await session.flush()
+    session.add(Transaction(
+        user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, description="Streaming",
+        amount=Decimal("55"), currency="BRL", type="debit", source="recurring", status="pending",
+        date=app_today(), effective_date=app_today(), recurring_transaction_id=bill.id,
+    ))
+    await session.commit()
+    await _tell(session, card, groceries, "50")
+    streaming = _charge("55", description="STREAMING")
+
+    await _sync(session, card, [streaming])
+    await _sync(session, card, [streaming, _charge("50")])
+
+    assert sorted((row.description, row.amount) for row in await _rows(session, card)) == [
+        ("Corner shop", 50), ("Streaming", 55),
+    ]
+
+
+async def test_a_bill_not_generated_yet_goes_first(session: AsyncSession, card: Account, groceries: Category):
+    bill = RecurringTransaction(
+        user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, description="Streaming",
+        amount=Decimal("55"), currency="BRL", type="debit", frequency="monthly",
+        start_date=app_today(), next_occurrence=app_today(),
+    )
+    session.add(bill)
+    await session.commit()
+    await _tell(session, card, groceries, "50")
+
+    await _sync(session, card, [_charge("55", description="STREAMING")])
+
+    [streaming] = [row for row in await _rows(session, card) if row.external_id]
+    assert (streaming.amount, streaming.recurring_transaction_id) == (55, bill.id)
+
+
+async def test_a_hold_that_settles_under_another_id_goes_first(
+    session: AsyncSession, card: Account, groceries: Category
+):
+    await _sync(session, card, [_charge("12", description="COFFEE HOUSE", status="pending")])
+    await _tell(session, card, groceries, "12")
+    settled = _charge("12", description="COFFEE HOUSE")
+
+    await _sync(session, card, [settled])
+    await _sync(session, card, [settled, _charge("12", description="BAKERY CENTRAL")])
+
+    rows = await _rows(session, card)
+    assert sorted((row.description, row.original_description) for row in rows) == [
+        ("COFFEE HOUSE", "COFFEE HOUSE"), ("Corner shop", "BAKERY CENTRAL"),
+    ]
+
+
+@pytest.mark.parametrize("late", [0, 20], ids=["a month on", "weeks off"])
+async def test_installments_the_bank_dates_as_their_own_purchase_join_too(
+    session: AsyncSession, card: Account, groceries: Category, late: int
+):
+    """Some banks send a billed installment with its own day as the purchase day."""
+    await _tell(session, card, groceries, "100", installments=2)
+    bought = app_today()
+    day = bought + timedelta(days=30 + late)
+    first, second = (
+        _charge("50", on, description=f"STORE {number}/2", installment_number=number, total_installments=2,
+                installment_purchase_date=on)
+        for number, on in ((1, bought), (2, day))
+    )
+
+    await _sync(session, card, [first])
+    await _sync(session, card, [first, second])
+
+    rows = await _rows(session, card)
+    assert [(row.external_id, row.date, row.description) for row in rows] == [
+        (first.external_id, bought, "Corner shop"), (second.external_id, day, "Corner shop"),
+    ]
+
+
+@pytest.mark.parametrize("fee_first", [True, False])
+async def test_an_exact_charge_holds_one_purchase_not_every_one_alike(
+    session: AsyncSession, card: Account, groceries: Category, fee_first: bool
+):
+    await _tell(session, card, groceries, "100")
+    await _tell(session, card, groceries, "100", description="Paid by wallet")
+    charges = [_charge("105"), _charge("100")]
+
+    await _sync(session, card, charges if fee_first else charges[::-1])
+
+    rows = await _rows(session, card)
+    assert sorted(row.amount for row in rows) == [100, 105]
+    assert {row.source for row in rows} == {"sync"}
+
+
+async def test_a_charge_in_another_currency_joins_by_what_the_account_paid(
+    session: AsyncSession, card: Account, groceries: Category
+):
+    await _tell(session, card, groceries, "55")
+
+    await _sync(session, card, [_charge("10", currency="USD", amount_in_account_currency=Decimal("55"))])
+
+    [row] = await _rows(session, card)
+    assert (row.description, row.amount, row.currency, row.amount_account) == ("Corner shop", 10, "USD", 55)
+
+
+async def test_a_charge_in_another_currency_is_shown_when_it_came_first(
+    session: AsyncSession, card: Account, groceries: Category
+):
+    await _sync(session, card, [_charge("10", currency="USD", amount_in_account_currency=Decimal("55"))])
+
+    assert (await _tell(session, card, groceries, "10", is_new=False)).already_there == []
+    [there] = (await _tell(session, card, groceries, "55", is_new=False)).already_there
+    assert there.currency == "USD"

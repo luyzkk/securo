@@ -1972,6 +1972,7 @@
     "description": "L'achat compte tout de suite. Quand le débit de la banque arrive, il rejoint cet achat et rien ne compte deux fois.",
     "what": "Quoi et où",
     "payment": "Comment vous avez payé",
+    "notConnected": "Ce compte n'est relié à aucune banque. Si vous importez son relevé, le débit ne rejoindra pas cet achat.",
     "accountsFailed": "Impossible de charger vos comptes.",
     "notAhead": "Choisissez aujourd'hui ou un jour passé.",
     "save": "Enregistrer l'achat",

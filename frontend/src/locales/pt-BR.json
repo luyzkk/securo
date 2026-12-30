@@ -1972,6 +1972,7 @@
     "description": "Já conta na hora. Quando a cobrança do banco chegar, ela se junta a esta compra e nada conta duas vezes.",
     "what": "O que foi e onde",
     "payment": "Como você pagou",
+    "notConnected": "Esta conta não tem conexão com o banco. Se você importar o extrato dela, a cobrança não se junta a esta compra.",
     "accountsFailed": "Não foi possível carregar suas contas.",
     "notAhead": "Escolha hoje ou um dia que já passou.",
     "save": "Salvar compra",

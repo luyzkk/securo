@@ -1972,6 +1972,7 @@
     "description": "Cuenta al momento. Cuando llegue el cargo del banco, se une a esta compra y nada cuenta dos veces.",
     "what": "Qué fue y dónde",
     "payment": "Cómo pagaste",
+    "notConnected": "Esta cuenta no está conectada a un banco. Si importas su extracto, el cargo no se unirá a esta compra.",
     "accountsFailed": "No se pudieron cargar tus cuentas.",
     "notAhead": "Elige hoy o un día anterior.",
     "save": "Guardar compra",

@@ -3169,7 +3169,10 @@ async def _fuzzy_match_manual(
             Transaction.date <= date_hi,
         )
     )
-    candidates = result.scalars().all()
+    candidates = [
+        # A told purchase is matched by `find_for_charge`, which takes the bank's day too.
+        row for row in result.scalars() if not (isinstance(row.raw_data, dict) and row.raw_data.get(TOLD_KEY))
+    ]
     if not candidates:
         return None
 
@@ -4532,8 +4535,16 @@ async def _adopt_told_purchase(
         told.installment_total_amount = txn_data.installment_total_amount
     apply_effective_date(told, account)
     _relink_bill(told, txn_data, account, bills_by_external_id)
-    if _same_cents(told.amount, txn_data.amount):
+    currency = txn_data.currency or told.currency
+    if currency == told.currency and _same_cents(told.amount, txn_data.amount):
         return
+    if currency != told.currency:
+        # The stamps were made from the other currency.
+        told.currency = currency
+        told.amount_primary = None
+        told.fx_rate_used = None
+        told.amount_account = None
+        told.amount_account_source = None
     price = told.amount
     told.amount = txn_data.amount
     told.amount_primary_typed = None
@@ -6512,21 +6523,6 @@ async def _sync_connection(
                     _relink_bill(existing_tx, txn_data, account, bills_by_external_id)
                     continue
 
-                # A purchase the person told us about (ADR 9004) is this
-                # charge whatever its text says, so it goes before the match
-                # by text.
-                told = await find_for_charge(session, account, txn_data, transactions_data)
-                if told is not None:
-                    if told.is_ignored:
-                        continue
-                    await _adopt_told_purchase(
-                        session, told, txn_data, account, bills_by_external_id,
-                        account_currency=acc_data.currency or user_currency,
-                        user_currency=user_currency,
-                    )
-                    merged_count += 1
-                    continue
-
                 # Pass 2: Fuzzy match against manual transactions
                 fuzzy_match = await _fuzzy_match_manual(session, account.id, txn_data)
                 if fuzzy_match:
@@ -6815,6 +6811,21 @@ async def _sync_connection(
                         preview.description,
                     )
                 )
+                # A purchase the person told us about (ADR 9004) is this charge
+                # whatever its text says, so only a charge nothing above
+                # recognised can be one.
+                told = (
+                    await find_for_charge(session, account, txn_data, transactions_data)
+                    if recurring_link is None
+                    else None
+                )
+                if told is not None:
+                    await _adopt_told_purchase(
+                        session, told, txn_data, account, bills_by_external_id,
+                        account_currency=acct_currency, user_currency=user_currency,
+                    )
+                    merged_count += 1
+                    continue
                 transaction.recurring_transaction_id = (
                     recurring_link.id if recurring_link else None
                 )

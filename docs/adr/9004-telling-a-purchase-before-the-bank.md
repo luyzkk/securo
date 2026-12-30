@@ -14,8 +14,10 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 ## Decision
 
 - **A told purchase is an ordinary manual entry with a mark** (`TOLD_KEY` in `raw_data`). Every total, month and bill counts it with no new rule, and there is no migration. `tell` in `backend/app/services/told_purchase_service.py` splits an installment purchase into its rows, the first posted and the others pending.
-- **The sync joins the charge by account, day and amount, not by text.** `find_for_charge` runs before the match by text, for a charge the sync does not know yet: up to 3 days apart, the same installment, the same price. The text only picks between two told alike.
-- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own. A charge of the exact price that is still arriving goes first.
+- **The sync joins the charge by account, day and amount, not by text.** `find_for_charge` accepts up to 3 days apart, the same installment and the same price, in what the account paid. The text only picks between two told alike.
+- **It runs last**, on a charge that is not a row already held, the other half of a pending one, a generated recurring bill or a bill due. Those are recognised by more than the amount.
+- **Once one installment joined, the next ones of the same store join on any day.** Banks move a billed installment by weeks, and some send its own day as the purchase day.
+- **On a credit card a fee is accepted**, up to 10% at once and 25% in installments, because a wallet paid by card adds its own. Each charge of the exact price still arriving holds one purchase told at that price.
 - **What it was is the person's; what was charged is the bank's.** The description and the category stay. The amount, the date, the installment dates, the status and the bill become the bank's.
 - **When the bank came first, the person decides.** `tell` stores nothing and answers with the charges it may be. They pick one, which takes the description and the category, with its later installments, or say it is another purchase.
 - **What is still waiting is listed** (`waiting`), for connected accounts, and can be deleted there. Nothing expires by itself: a purchase the bank never charges is for the person to judge.
@@ -26,7 +28,9 @@ A manual entry already did half of that. The sync joins a bank charge to one onl
 
 - With two purchases of about the same price on the same card within 3 days, a charge can take the wrong one's description. Each charge takes one purchase, so the total stays right.
 - A purchase whose charge differs by more than the fee, or arrives more than 3 days apart, stays in the waiting list and counts together with the charge until it is deleted. The screen says so.
-- Importing a statement file, and the first import of a new connection, do not join told purchases. Only the sync does.
+- Telling a purchase that is also a recurring bill counts it twice: the charge goes to the bill.
+- A bank that does not number its installments brings them as separate purchases, which join nothing.
+- Importing a statement file, and the first import of a new connection, do not join told purchases. Only the sync does. The dialog says so on an account with no bank connected.
 - A message or a photo can reuse `tell` later; reading either is not part of this decision.
 
 ## Enforced by

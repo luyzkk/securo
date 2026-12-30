@@ -1972,6 +1972,7 @@
     "description": "Conta subito. Quando arriva l'addebito della banca, si unisce a questo acquisto e nulla conta due volte.",
     "what": "Che cos'era e dove",
     "payment": "Come hai pagato",
+    "notConnected": "Questo conto non è collegato a una banca. Se importi l'estratto conto, l'addebito non si unirà a questo acquisto.",
     "accountsFailed": "Impossibile caricare i tuoi conti.",
     "notAhead": "Scegli oggi o un giorno passato.",
     "save": "Salva acquisto",

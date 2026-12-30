@@ -76,6 +76,8 @@ function ToldPurchaseForm({ currency, onSaved }: { currency: string; onSaved: ()
     ...usable.filter((account) => account.type !== 'credit_card'),
   ]
 
+  const account = payments.find((each) => each.id === accountId)
+
   const tell = useMutation({
     mutationFn: (purchase: ToldPurchaseRequest) => toldPurchases.tell(purchase),
     onSuccess: ({ recorded }) => {
@@ -111,91 +113,95 @@ function ToldPurchaseForm({ currency, onSaved }: { currency: string; onSaved: ()
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
-      <PurchasePriceFields
-        currency={payments.find((account) => account.id === accountId)?.currency ?? currency}
-        amount={amount}
-        installments={installments}
-        onAmount={typed(setAmount)}
-        onInstallments={typed(setInstallments)}
-      />
-      <div className="space-y-2">
-        <Label htmlFor={`${id}-what`}>{t('toldPurchases.what')}</Label>
-        <Input id={`${id}-what`} maxLength={500} autoComplete="off" value={description} onChange={typed(setDescription)} />
-      </div>
-      <div className="space-y-2">
-        <Label id={`${id}-category-label`} htmlFor={`${id}-category`}>{t('transactions.category')}</Label>
-        <CategorySelect
-          id={`${id}-category`}
-          labelledBy={`${id}-category-label`}
-          value={categoryId}
-          onChange={change(setCategoryId)}
-          categories={categoryList}
-          groups={groupList}
-          creatable
-          className="w-full"
+    <form onSubmit={save}>
+      <fieldset disabled={tell.isPending} className="min-w-0 space-y-4">
+        <PurchasePriceFields
+          currency={account?.currency ?? currency}
+          amount={amount}
+          installments={installments}
+          onAmount={typed(setAmount)}
+          onInstallments={typed(setInstallments)}
         />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
         <div className="space-y-2">
-          <Label htmlFor={`${id}-payment`}>{t('toldPurchases.payment')}</Label>
-          <select
-            id={`${id}-payment`}
-            className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card h-9 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-ring/30 focus-visible:ring-[2px]"
-            value={accountId}
-            onChange={typed(setAccountId)}
-            disabled={!accountList.data}
-          >
-            <option value="" disabled>{t('purchasePreview.choosePayment')}</option>
-            {payments.map((account) => (
-              <option key={account.id} value={account.id}>{getAccountName(account)}</option>
-            ))}
-          </select>
+          <Label htmlFor={`${id}-what`}>{t('toldPurchases.what')}</Label>
+          <Input id={`${id}-what`} maxLength={500} autoComplete="off" value={description} onChange={typed(setDescription)} />
         </div>
         <div className="space-y-2">
-          <Label id={`${id}-date-label`} htmlFor={`${id}-date`}>{t('transactions.date')}</Label>
-          <DatePickerInput
-            id={`${id}-date`}
-            labelledBy={`${id}-date-label`}
-            value={date}
-            onChange={change(setDate)}
-            className="h-9 w-full justify-start"
+          <Label id={`${id}-category-label`} htmlFor={`${id}-category`}>{t('transactions.category')}</Label>
+          <CategorySelect
+            id={`${id}-category`}
+            labelledBy={`${id}-category-label`}
+            value={categoryId}
+            onChange={change(setCategoryId)}
+            categories={categoryList}
+            groups={groupList}
+            creatable
+            className="w-full"
           />
         </div>
-      </div>
-      {ahead && <p role="alert" className="text-sm text-rose-500">{t('toldPurchases.notAhead')}</p>}
-      {accountList.isError && !accountList.data && (
-        <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          {t('toldPurchases.accountsFailed')}
-          <Button type="button" variant="outline" size="sm" onClick={() => void accountList.refetch()}>{t('common.retry')}</Button>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-payment`}>{t('toldPurchases.payment')}</Label>
+            <select
+              id={`${id}-payment`}
+              className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card h-9 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-ring/30 focus-visible:ring-[2px]"
+              value={accountId}
+              onChange={typed(setAccountId)}
+              disabled={!accountList.data}
+            >
+              <option value="" disabled>{t('purchasePreview.choosePayment')}</option>
+              {payments.map((account) => (
+                <option key={account.id} value={account.id}>{getAccountName(account)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label id={`${id}-date-label`} htmlFor={`${id}-date`}>{t('transactions.date')}</Label>
+            <DatePickerInput
+              id={`${id}-date`}
+              labelledBy={`${id}-date-label`}
+              value={date}
+              onChange={change(setDate)}
+              className="h-9 w-full justify-start"
+            />
+          </div>
         </div>
-      )}
-      {alreadyThere.length > 0 ? (
-        <div className="space-y-3 border-t border-border pt-4">
-          <p role="status" className="text-sm font-semibold">{t('toldPurchases.alreadyThere')}</p>
-          <ul className="divide-y divide-border">
-            {alreadyThere.map((charge) => (
-              <PurchaseLine key={charge.transaction_id} purchase={charge}>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-label={`${t('toldPurchases.thisOne')}: ${charge.description}`}
-                  disabled={tell.isPending}
-                  onClick={() => send({ transaction_id: charge.transaction_id })}
-                >
-                  {t('toldPurchases.thisOne')}
-                </Button>
-              </PurchaseLine>
-            ))}
-          </ul>
-          <Button type="button" variant="outline" className="w-full" disabled={tell.isPending} onClick={() => send({ is_new: true })}>
-            {t('toldPurchases.another')}
-          </Button>
-        </div>
-      ) : (
-        <Button type="submit" className="w-full" disabled={!ready || tell.isPending}>{t('toldPurchases.save')}</Button>
-      )}
+        {account && !account.connection_id && (
+          <p className="text-xs text-muted-foreground">{t('toldPurchases.notConnected')}</p>
+        )}
+        {ahead && <p role="alert" className="text-sm text-rose-500">{t('toldPurchases.notAhead')}</p>}
+        {accountList.isError && !accountList.data && (
+          <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            {t('toldPurchases.accountsFailed')}
+            <Button type="button" variant="outline" size="sm" onClick={() => void accountList.refetch()}>{t('common.retry')}</Button>
+          </div>
+        )}
+        {alreadyThere.length > 0 ? (
+          <div className="space-y-3 border-t border-border pt-4">
+            <p role="status" className="text-sm font-semibold">{t('toldPurchases.alreadyThere')}</p>
+            <ul className="divide-y divide-border">
+              {alreadyThere.map((charge) => (
+                <PurchaseLine key={charge.transaction_id} purchase={charge}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`${t('toldPurchases.thisOne')}: ${charge.description}`}
+                    onClick={() => send({ transaction_id: charge.transaction_id })}
+                  >
+                    {t('toldPurchases.thisOne')}
+                  </Button>
+                </PurchaseLine>
+              ))}
+            </ul>
+            <Button type="button" variant="outline" className="w-full" onClick={() => send({ is_new: true })}>
+              {t('toldPurchases.another')}
+            </Button>
+          </div>
+        ) : (
+          <Button type="submit" className="w-full" disabled={!ready}>{t('toldPurchases.save')}</Button>
+        )}
+      </fieldset>
     </form>
   )
 }

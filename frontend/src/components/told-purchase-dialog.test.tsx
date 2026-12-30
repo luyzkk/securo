@@ -43,8 +43,8 @@ async function fill(user: User) {
 beforeEach(() => {
   vi.clearAllMocks()
   api.accounts.list.mockResolvedValue([
-    { id: 'bank-1', name: 'Everyday', display_name: null, type: 'checking', currency: 'USD', is_closed: false },
-    { id: 'card-1', name: 'Blue card', display_name: null, type: 'credit_card', currency: 'USD', is_closed: false },
+    { id: 'bank-1', name: 'Everyday', display_name: null, type: 'checking', currency: 'USD', is_closed: false, connection_id: null },
+    { id: 'card-1', name: 'Blue card', display_name: null, type: 'credit_card', currency: 'USD', is_closed: false, connection_id: 'bank' },
     { id: 'loan-1', name: 'Mortgage', display_name: null, type: 'loan', currency: 'USD', is_closed: false },
     { id: 'old-1', name: 'Old card', display_name: null, type: 'credit_card', currency: 'USD', is_closed: true },
   ])
@@ -120,6 +120,25 @@ describe('ToldPurchaseDialog', () => {
 
     expect(screen.queryByText(t('toldPurchases.alreadyThere'))).not.toBeInTheDocument()
     expect(save()).toBeEnabled()
+  })
+
+  it('holds the fields while it saves, so nothing is sent twice', async () => {
+    api.toldPurchases.tell.mockReturnValue(new Promise(() => {}))
+    const { user } = open()
+    await fill(user)
+    await user.click(save())
+
+    await waitFor(() => expect(screen.getByLabelText(t('toldPurchases.what'))).toBeDisabled())
+    expect(save()).toBeDisabled()
+  })
+
+  it('says no charge will join it on an account without a bank connection', async () => {
+    const { user } = open()
+    await fill(user)
+    expect(screen.queryByText(t('toldPurchases.notConnected'))).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText(t('toldPurchases.payment')), 'bank-1')
+
+    expect(screen.getByText(t('toldPurchases.notConnected'))).toBeInTheDocument()
   })
 
   it('keeps what was typed when saving fails', async () => {

@@ -1966,6 +1966,7 @@
     "description": "It counts right away. When the bank's charge arrives, it joins this purchase and nothing counts twice.",
     "what": "What it was and where",
     "payment": "How you paid",
+    "notConnected": "No bank is connected to this account. If you import its statement, the charge won't join this purchase.",
     "accountsFailed": "Couldn't load your accounts.",
     "notAhead": "Choose today or an earlier day.",
     "save": "Save purchase",

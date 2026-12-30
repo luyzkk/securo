@@ -1966,6 +1966,7 @@
     "description": "Azonnal beleszámít. Amikor megérkezik a banki terhelés, ehhez a vásárláshoz kapcsolódik, és semmi sem számít kétszer.",
     "what": "Mi volt és hol",
     "payment": "Hogyan fizetett",
+    "notConnected": "Ehhez a számlához nincs bank csatlakoztatva. Ha importálja a kivonatát, a terhelés nem kapcsolódik ehhez a vásárláshoz.",
     "accountsFailed": "Nem sikerült betölteni a számláit.",
     "notAhead": "Válassza a mai vagy egy korábbi napot.",
     "save": "Vásárlás mentése",

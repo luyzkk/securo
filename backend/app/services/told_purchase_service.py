@@ -4,6 +4,7 @@ It is an ordinary manual entry with a mark: the sync joins the bank's charge
 to a marked one by card, day and amount, without needing the texts to agree,
 because the point of telling is that the bank's text will not say it.
 """
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -121,7 +122,6 @@ async def waiting(session: AsyncSession, workspace_id: uuid.UUID) -> list[Transa
             Transaction.workspace_id == workspace_id,
             Account.connection_id.is_not(None),
             Account.is_closed.is_(False),
-            Transaction.is_ignored.is_(False),
             func.coalesce(Transaction.installment_number, 1) == 1,
             *_unclaimed(),
         )
@@ -137,8 +137,9 @@ async def find_for_charge(
 
     Two told alike are worth the same, so either's will do for the totals; the
     text only picks between them. A charge a fee above the price is taken when
-    no charge of the exact price is arriving with it."""
-    if charge.type != "debit":
+    the charges of the exact price arriving with it leave one for it."""
+    charged = _charged(charge, account.currency)
+    if charge.type != "debit" or charged is None:
         return None
     rows = await session.execute(
         select(Transaction).where(
@@ -148,19 +149,22 @@ async def find_for_charge(
             *_unclaimed(),
         )
     )
-    near = [row for row in rows.scalars() if _agrees(row, charge)]
-    exact = [row for row in near if _is_price(row.amount, charge.amount, charge.total_installments)]
-    if exact:
-        return min(exact, key=lambda row: (
-            -token_overlap(row.description, charge.description),
-            abs((row.date - charge.date).days),
-            row.created_at,
-        ))
-    for row in sorted(near, key=lambda row: charge.amount - row.amount):
-        if _has_fee(account, row.amount, charge.amount, charge.total_installments) and not await _has_own_charge(
-            session, account, row, batch
-        ):
+    waiting_rows = list(rows.scalars())
+    begun = await _series_begun(session, waiting_rows, charge)
+    near = [row for row in waiting_rows if row.installment_series_id in begun or _agrees(row, charge)]
+    near.sort(key=lambda row, charged=charged: (
+        abs(charged - row.amount),
+        -token_overlap(row.description, charge.description),
+        abs((row.date - charge.date).days),
+        row.created_at,
+    ))
+    for row in near:
+        if _is_price(row.amount, charged, charge.total_installments):
             return row
+        if _has_fee(account, row.amount, charged, charge.total_installments):
+            alike = sum(other.amount == row.amount for other in near)
+            if alike > await _exact_charges_coming(session, account, row, batch):
+                return row
     return None
 
 
@@ -169,17 +173,46 @@ def _unclaimed():
         Transaction.source == "manual",
         Transaction.external_id.is_(None),
         Transaction.type == "debit",
+        Transaction.is_ignored.is_(False),
         Transaction.raw_data[TOLD_KEY].as_boolean().is_(True),
     )
 
 
+def _charged(charge: TransactionData, currency: str) -> Optional[Decimal]:
+    """What the charge took from an account in `currency`, if the bank said."""
+    if charge.currency is None or charge.currency == currency:
+        return charge.amount
+    return charge.amount_in_account_currency
+
+
+async def _series_begun(
+    session: AsyncSession, rows: list[Transaction], charge: TransactionData
+) -> set[Optional[uuid.UUID]]:
+    """The series of `rows` already joined by a charge from the same store.
+    Their next installments are recognised on any day: banks move them."""
+    series = {row.installment_series_id for row in rows if row.installment_series_id is not None}
+    if not series:
+        return set()
+    joined = await session.execute(
+        select(Transaction.installment_series_id, Transaction.original_description).where(
+            Transaction.installment_series_id.in_(series), Transaction.external_id.is_not(None)
+        )
+    )
+    return {found for found, text in joined if _store(text) == _store(charge.description)}
+
+
+def _store(text: Optional[str]) -> str:
+    """The bank's text without the installment number it ends with."""
+    return " ".join(re.sub(r"\d+", " ", text or "").casefold().split())
+
+
 def _agrees(row: Transaction, charge: TransactionData) -> bool:
-    if charge.currency is not None and charge.currency != row.currency:
-        return False
-    if (charge.total_installments or 1) > 1 and charge.installment_purchase_date is not None:
-        return abs(bought_on(row) - charge.installment_purchase_date) <= _DAYS_APART
-    # Without the purchase day, a bank dates every installment on it or a month apart.
-    return min(abs(row.date - charge.date), abs(bought_on(row) - charge.date)) <= _DAYS_APART
+    """Whether the days say so. A bank dates an installment on its own day or
+    on the purchase's, and some give its own day as the purchase's too."""
+    apart = [abs(row.date - charge.date), abs(bought_on(row) - charge.date)]
+    if charge.installment_purchase_date is not None:
+        apart.append(abs(bought_on(row) - charge.installment_purchase_date))
+    return min(apart) <= _DAYS_APART
 
 
 def _is_price(told: Decimal, charged: Decimal, installments: Optional[int]) -> bool:
@@ -195,27 +228,28 @@ def _has_fee(account: Account, told: Decimal, charged: Decimal, installments: Op
     return told < charged <= told * (1 + most)
 
 
-async def _has_own_charge(
+async def _exact_charges_coming(
     session: AsyncSession, account: Account, row: Transaction, batch: Iterable[TransactionData]
-) -> bool:
-    """Whether a charge of the exact price is among those still to be stored."""
+) -> int:
+    """How many charges of the exact price are still to be stored."""
     same = {
         charge.external_id
         for charge in batch
         if charge.type == "debit"
+        and (charged := _charged(charge, row.currency)) is not None
         and (charge.installment_number or 1, charge.total_installments or 1)
         == (row.installment_number or 1, row.total_installments or 1)
         and _agrees(row, charge)
-        and _is_price(row.amount, charge.amount, charge.total_installments)
+        and _is_price(row.amount, charged, charge.total_installments)
     }
     if not same:
-        return False
+        return 0
     stored = await session.execute(
         select(Transaction.external_id).where(
             Transaction.account_id == account.id, Transaction.external_id.in_(same)
         )
     )
-    return bool(same - set(stored.scalars()))
+    return len(same - set(stored.scalars()))
 
 
 async def _charges_there(
@@ -236,13 +270,14 @@ async def _charges_there(
             func.coalesce(Transaction.installment_purchase_date, Transaction.date).between(*window),
         )
     )
-    found = [
-        row
-        for row in rows.scalars()
-        if not (isinstance(row.raw_data, dict) and row.raw_data.get(TOLD_KEY))
-        and (_is_price(parts[0], row.amount, len(parts)) or _has_fee(account, parts[0], row.amount, len(parts)))
-    ]
-    return sorted(found, key=lambda row: (abs(row.amount - parts[0]), abs(bought_on(row) - on)))
+    found = []
+    for row in rows.scalars():
+        charged = row.amount if row.currency == account.currency else row.amount_account
+        if charged is None or (isinstance(row.raw_data, dict) and row.raw_data.get(TOLD_KEY)):
+            continue
+        if _is_price(parts[0], charged, len(parts)) or _has_fee(account, parts[0], charged, len(parts)):
+            found.append((abs(charged - parts[0]), abs(bought_on(row) - on), row))
+    return [row for _, _, row in sorted(found, key=lambda each: each[:2])]
 
 
 async def _name(

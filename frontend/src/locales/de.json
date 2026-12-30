@@ -1967,6 +1967,7 @@
     "description": "Der Kauf zählt sofort. Wenn die Abbuchung der Bank eintrifft, wird sie mit diesem Kauf verbunden und nichts zählt doppelt.",
     "what": "Was und wo",
     "payment": "Wie Sie bezahlt haben",
+    "notConnected": "Dieses Konto ist mit keiner Bank verbunden. Wenn Sie den Kontoauszug importieren, wird die Abbuchung nicht mit diesem Kauf verbunden.",
     "accountsFailed": "Ihre Konten konnten nicht geladen werden.",
     "notAhead": "Wählen Sie heute oder einen früheren Tag.",
     "save": "Kauf speichern",

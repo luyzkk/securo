@@ -2049,6 +2049,7 @@
     "description": "Liczy się od razu. Gdy przyjdzie obciążenie z banku, połączy się z tym zakupem i nic nie policzy się dwa razy.",
     "what": "Co i gdzie",
     "payment": "Jak zapłacono",
+    "notConnected": "To konto nie jest połączone z bankiem. Jeśli zaimportujesz wyciąg, obciążenie nie połączy się z tym zakupem.",
     "accountsFailed": "Nie udało się wczytać Twoich kont.",
     "notAhead": "Wybierz dzisiaj lub wcześniejszy dzień.",
     "save": "Zapisz zakup",

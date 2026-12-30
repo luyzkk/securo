@@ -2070,6 +2070,7 @@
     "description": "Započíta sa hneď. Keď príde platba z banky, spojí sa s týmto nákupom a nič sa nezapočíta dvakrát.",
     "what": "Čo a kde",
     "payment": "Ako ste zaplatili",
+    "notConnected": "Tento účet nie je prepojený s bankou. Ak importujete výpis, platba sa s týmto nákupom nespojí.",
     "accountsFailed": "Vaše účty sa nepodarilo načítať.",
     "notAhead": "Vyberte dnešok alebo skorší deň.",
     "save": "Uložiť nákup",
