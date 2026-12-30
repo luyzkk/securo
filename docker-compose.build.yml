@@ -1,0 +1,25 @@
+# Runs the production stack from this checkout instead of the published images,
+# for a fork or an unreleased change (ADR 9007):
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.build.yml up -d --build
+#
+# Same project name and volumes as docker-compose.yml, so it replaces the
+# development stack over the same data. Every service of the backend shares one
+# image, built once.
+
+x-backend: &backend
+  image: securo-backend:local
+  build: ./backend
+
+services:
+  migrate: *backend
+  backend: *backend
+  celery-worker: *backend
+  celery-beat: *backend
+  mcp-server: *backend
+  plugins-runner: *backend
+  plugins-egress: *backend
+
+  frontend:
+    image: securo-frontend:local
+    build: ./frontend

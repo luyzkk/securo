@@ -22,6 +22,7 @@ This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9
 | [9003](9003-previewing-a-purchase.md) | A purchase can be previewed: each month's leftover without it and with it, read from the dashboard and never stored |
 | [9004](9004-telling-a-purchase-before-the-bank.md) | A purchase can be told before the bank brings it; the charge joins it by account, day and amount, so it counts once |
 | [9005](9005-the-bill-the-bank-announces.md) | An unbilled card purchase counts on the bill the bank says it is on: a later month it announces, or the due day it dates an installment on |
+| [9007](9007-the-production-stack-from-this-checkout.md) | The owner's instance runs the production stack built from the checkout, with text answers compressed |
 
 ## Index
 

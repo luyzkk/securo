@@ -8,6 +8,7 @@ a chunk's URL, a stale index.html), so both configs are loaded into the same
 nginx image the Dockerfile uses and asked over HTTP.
 """
 
+import gzip
 import re
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ IMAGE = "nginxinc/nginx-unprivileged:alpine"
 IMMUTABLE = "public, max-age=31536000, immutable"
 NO_STORE = "no-store, no-cache, must-revalidate"
 SHELL = '<!doctype html><div id="root"></div>'
+BIG_CHUNK = "console.log('the same line again');\n" * 200
 
 
 def template_conf() -> str:
@@ -73,6 +75,7 @@ class NginxConf:
         (html / "static" / "index-a1b2c3d4.js").write_text("console.log(1)")
         (html / "static" / "index-a1b2c3d4.css").write_text("body{}")
         (html / "static" / "pdf.worker-e5f6a7b8.mjs").write_text("// worker")
+        (html / "static" / "big-a1b2c3d4.js").write_text(BIG_CHUNK, newline="\n")
         (cls.tmp / "default.conf").write_text(render(cls.conf))
         for path in (cls.tmp, html, html / "static"):
             path.chmod(0o755)
@@ -159,6 +162,21 @@ class NginxConf:
         status, headers, _ = get(self.base, "/sw.js")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Cache-Control"], NO_STORE)
+
+    def test_large_script_is_compressed_for_a_browser_that_accepts_it(self):
+        url = self.base + "/static/big-a1b2c3d4.js"
+        request = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            self.assertEqual(response.headers["Content-Encoding"], "gzip")
+            self.assertEqual(response.headers["Vary"], "Accept-Encoding")
+            self.assertEqual(response.headers["Cache-Control"], IMMUTABLE)
+            sent = response.read()
+        self.assertLess(len(sent), len(BIG_CHUNK) // 2)
+        self.assertEqual(gzip.decompress(sent).decode(), BIG_CHUNK)
+
+        _, headers, body = get(self.base, "/static/big-a1b2c3d4.js")
+        self.assertIsNone(headers["Content-Encoding"])
+        self.assertEqual(body, BIG_CHUNK)
 
     def test_unhashed_root_files_are_not_cached_forever(self):
         """registerSW.js keeps its name across builds, so it must revalidate."""

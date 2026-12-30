@@ -9,6 +9,16 @@ server {
     # above any raised backend upload limit (#1259).
     client_max_body_size ${NGINX_CLIENT_MAX_BODY_SIZE};
 
+    # nginx sends everything uncompressed unless told otherwise. The app's
+    # JavaScript shrinks to about a third, and so do the API's lists. Streams
+    # (text/event-stream) and images are left out of the types on purpose.
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml;
+
     # API proxy to backend.
     # Resolve the backend hostname at request time via Docker's embedded DNS
     # instead of caching the IP at startup. Without this, Nginx pins the
