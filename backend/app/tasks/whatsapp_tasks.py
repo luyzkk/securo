@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.app_clock import get_workspace_timezone, use_timezone
 from app.core.config import get_settings
-from app.core.row_security import scoped_maker
+from app.core.row_security import bound_to, workspace_makers
 from app.models.app_settings import AppSetting
 from app.services import whatsapp_gateway as gateway
 from app.services import whatsapp_service
@@ -52,14 +52,16 @@ async def send_digest_if_due(session: AsyncSession) -> bool:
 
 async def _run() -> bool:
     settings = get_settings()
+    workspace_id = uuid.UUID(settings.whatsapp_workspace_id)
     engine = create_async_engine(settings.database_url)
-    maker = scoped_maker(
-        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
-        uuid.UUID(settings.whatsapp_workspace_id),
-    )
+    session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     try:
-        async with maker() as session:
-            return await send_digest_if_due(session)
+        for maker in await workspace_makers(session_maker):
+            async with maker() as session:
+                # With row security on there is a maker for each workspace: the group's is the one.
+                if bound_to(session) in (None, workspace_id):
+                    return await send_digest_if_due(session)
+        return False
     finally:
         await engine.dispose()
 
