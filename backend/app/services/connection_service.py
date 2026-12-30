@@ -4365,9 +4365,9 @@ def _relink_bill(
     A manual cycle override (effective_bill_date) wins: bill_id and
     effective_date stay as the user set them.
     """
-    if transaction.effective_bill_date is not None:
+    if not txn_data.bill_external_id or transaction.effective_bill_date is not None:
         return
-    bill = bills_by_external_id.get(txn_data.bill_external_id) if txn_data.bill_external_id else None
+    bill = bills_by_external_id.get(txn_data.bill_external_id)
     if bill is not None and transaction.bill_id != bill.id:
         transaction.bill_id = bill.id
         apply_effective_date(transaction, account, bill_due_date=bill.due_date)

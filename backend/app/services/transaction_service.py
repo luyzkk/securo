@@ -903,7 +903,8 @@ async def get_transactions(
                 window_clauses.append(filter_date_col >= from_date)
             window_clauses.append(filter_date_col <= to_date)
             in_cycle = _and(*window_clauses)
-            card = await session.get(Account, account_id) if account_id and from_date else None
+            only_account = account_ids[0] if account_ids and len(account_ids) == 1 else account_id
+            card = await session.get(Account, only_account) if only_account and from_date else None
             if card is not None and card.type == "credit_card" and from_date:
                 moved = await moved_purchases(
                     session, card.id, (card.statement_close_day, card.payment_due_day), (from_date, to_date),

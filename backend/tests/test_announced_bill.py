@@ -286,7 +286,7 @@ class TestOnTheCardsPage:
                 select(CreditCardBill.id).where(CreditCardBill.account_id == card.id, CreditCardBill.due_date == due)
             )}
         rows, _, _ = await transaction_service.get_transactions(
-            session, card.workspace_id, card.user_id, account_id=card.id,
+            session, card.workspace_id, card.user_id, account_ids=[card.id],
             from_date=window[0], to_date=window[1], statement_view=True, **scope,
         )
         summary = await account_service.get_account_summary(session, card.id, card.workspace_id, *window, **scope)
@@ -322,6 +322,32 @@ class TestOnTheCardsPage:
         assert await self._page(session, card, self.DECEMBER, date(2026, 12, 2)) == ([], Decimal("0.00"))
 
     @pytest.mark.asyncio
+    async def test_a_postponed_purchase_leaves_the_cycle_whose_bill_is_still_to_come(
+        self, session: AsyncSession, card: Account, monkeypatch
+    ):
+        """Between the close and the bill the page shows that cycle and the open one."""
+        for module in ("account_service", "bill_placement_service"):
+            monkeypatch.setattr(f"app.services.{module}.app_today", lambda: date(2026, 12, 30))
+        late = _charge("36.50", date(2026, 12, 10), status="pending", raw_data=_announced(date(2027, 3, 2)))
+        spent = _charge("50.00", date(2026, 12, 27))
+        paid = _charge("20.00", date(2026, 12, 28), type="credit")
+        await _sync(session, card, [late, spent, paid], bills=[self._bill(date(2026, 12, 2), "10")])
+        await self._pair_the_payment(session, card)
+
+        assert await self._page(session, card, self.OPEN) == ([], Decimal("0.00"))
+        rows, total = await self._page(session, card, (date(2026, 12, 26), date(2027, 1, 25)))
+        assert (rows, total) == ([Decimal("20.00"), Decimal("36.50"), Decimal("50.00")], Decimal("66.50"))
+
+    @staticmethod
+    async def _pair_the_payment(session: AsyncSession, card: Account) -> None:
+        payment = next(row for row in await _rows(session, card) if row.type == "credit")
+        payment.transfer_pair_id = uuid.uuid4()
+        opening = await session.scalar(select(Transaction).where(Transaction.source == "opening_balance"))
+        if opening is not None:
+            await session.delete(opening)
+        await session.commit()
+
+    @pytest.mark.asyncio
     async def test_an_installment_dated_on_the_due_day_is_in_the_cycle_that_bill_closes(
         self, session: AsyncSession, card: Account
     ):
@@ -341,12 +367,7 @@ class TestOnTheCardsPage:
         spent = _charge("50.00", date(2026, 12, 1), bill_external_id=january.external_id)
         paid = _charge("20.00", date(2026, 12, 9), type="credit", bill_external_id=january.external_id)
         await _sync(session, card, [late, spent, paid], bills=[self._bill(date(2026, 12, 2), "10"), january])
-        payment = next(row for row in await _rows(session, card) if row.type == "credit")
-        payment.transfer_pair_id = uuid.uuid4()
-        opening = await session.scalar(select(Transaction).where(Transaction.source == "opening_balance"))
-        if opening is not None:
-            await session.delete(opening)
-        await session.commit()
+        await self._pair_the_payment(session, card)
 
         _, total = await self._page(session, card, (date(2026, 12, 3), date(2027, 1, 2)), date(2027, 1, 2))
         assert total == Decimal("30.00")

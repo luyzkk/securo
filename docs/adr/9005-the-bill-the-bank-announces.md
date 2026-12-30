@@ -20,13 +20,14 @@ Itaú dates an installment that is still to come on the day its bill is due, not
 - **A closed bill and a bill chosen by hand still win**, in the order `apply_effective_date` already had.
 - **The month is read from `raw_data`, not copied to a column**, so there is no migration, and changing the card's days keeps the purchase on it.
 - **Every sync places the open purchases again**, those of the last 120 days and those to come, listed by the bank or not (`refile_unbilled` in `backend/app/services/bill_placement_service.py`). A bank lists a purchase for some days only.
-- **The card's page follows the same placement.** A closed bill leaves out a purchase paid on another bill, and takes one whose date is outside its window. The open cycle also shows what waits for a bill after it, since the page has no view for those.
+- **The card's page follows the same placement in its bills and open cycles.** A bill, or a cycle whose bill is still to come, leaves out a purchase paid on another one and takes one whose date is outside its window. The open cycle also shows a purchase postponed to a bill after it, since the page has no view for those.
 - **A postponed charge may cost up to 40% more than the price told** and still join the told purchase (ADR 9004). The limits for other charges stay as they were.
 
 ## Consequences
 
 - The dashboard, the reports and the budgets that count by bill move the purchase to the month it is paid. The total of the open cycle on the card's page includes the postponed purchases until their bill closes, so it can be higher than the month's.
 - A told purchase, and one being previewed (ADR 9003), count on the next bill until the charge comes: nobody asks which bill it goes to.
+- A range of dates picked by hand on that page, and the page of a card the bank sends no bills for, go by the purchase date as before. A postponed purchase is there on the day it was made.
 - A bank that announces no month keeps the cycle's.
 
 ## Enforced by

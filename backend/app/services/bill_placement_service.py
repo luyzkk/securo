@@ -75,37 +75,40 @@ async def moved_purchases(
             ),
         )
     )).all()
-    placed = [(row.id, row.effective_date, compute_effective_date(row.date, *days)) for row in rows]
-    placed = [each for each in placed if each[1] != each[2]]
+    placed = [
+        (row, cycle_due) for row in rows
+        if row.effective_date != (cycle_due := compute_effective_date(row.date, *days))
+    ]
     if not placed:
         return moved
 
-    closed = {
-        bill: due for bill, due in (await session.execute(
-            select(CreditCardBill.id, CreditCardBill.due_date).where(CreditCardBill.account_id == account_id)
-        )).all()
-    }
+    bills = (await session.execute(
+        select(CreditCardBill.id, CreditCardBill.due_date).where(CreditCardBill.account_id == account_id)
+    )).all()
+    closed = [bill.due_date for bill in bills]
     if bill_id is not None:
-        if bill_id not in closed:
+        this_due = next((bill.due_date for bill in bills if bill.id == bill_id), None)
+        if this_due is None:
             return moved
-        first_due = last_due = closed[bill_id]
+        first_due = last_due = this_due
     else:
         first_due, last_due = (compute_effective_date(day, *days) for day in window)
-    # The page has no view for the bills after the open one.
-    takes_the_rest = bill_id is None and window[0] <= app_today() <= window[1]
+    # The page has no view for the bills after the open cycle's, so that one
+    # shows what was postponed to them.
+    is_open = bill_id is None and window[0] <= app_today() <= window[1]
 
-    def has_closed(due: date) -> bool:
-        return any(abs(due - other) <= _SAME_BILL for other in closed.values())
-
-    for row_id, due, cycle_due in placed:
+    for row, cycle_due in placed:
+        due = row.effective_date
+        waits = (
+            is_open and due > cycle_due and row.date <= window[1]
+            and not any(abs(due - other) <= _SAME_BILL for other in closed)
+        )
         if due < first_due - _SAME_BILL:
-            moved.earlier.append(row_id)
-        elif due <= last_due + _SAME_BILL:
-            moved.here.append(row_id)
-        elif bill_id is not None:
-            moved.later.append(row_id)
-        elif takes_the_rest and has_closed(cycle_due) and not has_closed(due):
-            moved.here.append(row_id)
+            moved.earlier.append(row.id)
+        elif due <= last_due + _SAME_BILL or waits:
+            moved.here.append(row.id)
+        else:
+            moved.later.append(row.id)
     return moved
 
 
