@@ -320,6 +320,7 @@ describe('CardBillsWidget', () => {
     expect(screen.getByText(t('widgets.cardBills.newest', { date: day('2026-03-28') }))).toBeInTheDocument()
     const read = new Date('2026-03-30T15:00:00Z').toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
     expect(screen.getByText(t('widgets.cardBills.synced', { date: read }))).toBeInTheDocument()
+    expect(screen.getByText(t('widgets.cardBills.note'))).toBeInTheDocument()
   })
 
   it('asks for the closing and due days of a card that has none', async () => {
@@ -340,6 +341,7 @@ describe('CardBillsWidget', () => {
     api.cardBills.list.mockResolvedValue([])
     renderWithProviders(<CardBillsWidget scope={PAST} />)
     expect(await screen.findByText(t('widgets.cards.none'))).toBeInTheDocument()
+    expect(screen.queryByText(t('widgets.cardBills.note'))).not.toBeInTheDocument()
   })
 })
 

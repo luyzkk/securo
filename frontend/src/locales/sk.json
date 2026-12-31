@@ -5142,8 +5142,9 @@
       "upcoming": "Budúce",
       "due": "splatnosť {{date}}",
       "bank": "Podľa banky: {{amount}}",
-      "newest": "Posledný nákup tu: {{date}}",
-      "synced": "Banka načítaná {{date}}"
+      "newest": "Posledný nákup z banky: {{date}}",
+      "synced": "Banka načítaná {{date}}",
+      "note": "Každá suma je súčet nákupov vo vyúčtovaní; predčasné platby sa neodpočítavajú."
     },
     "cards": {
       "title": "Kreditné karty",

@@ -4965,8 +4965,9 @@
       "upcoming": "À venir",
       "due": "échéance le {{date}}",
       "bank": "Selon la banque : {{amount}}",
-      "newest": "Dernier achat reçu : {{date}}",
-      "synced": "Banque lue le {{date}}"
+      "newest": "Dernier achat reçu de la banque : {{date}}",
+      "synced": "Banque lue le {{date}}",
+      "note": "Chaque montant additionne les achats du relevé ; les paiements anticipés ne sont pas déduits."
     },
     "cards": {
       "title": "Cartes de crédit",

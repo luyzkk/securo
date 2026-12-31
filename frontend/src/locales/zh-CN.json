@@ -4950,8 +4950,9 @@
       "upcoming": "未来",
       "due": "{{date}} 到期",
       "bank": "银行金额：{{amount}}",
-      "newest": "这里最新的一笔消费：{{date}}",
-      "synced": "银行读取时间：{{date}}"
+      "newest": "银行发来的最新一笔消费：{{date}}",
+      "synced": "银行读取时间：{{date}}",
+      "note": "每个金额是该账单的消费合计，提前还款不会扣除。"
     },
     "cards": {
       "title": "信用卡",

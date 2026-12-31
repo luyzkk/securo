@@ -469,7 +469,7 @@ async def test_tells_each_cards_bills_when_asked(session, group, card, market, t
     session.add(Transaction(
         user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, description="Shop",
         amount=Decimal("80"), currency="BRL", date=app_today() - timedelta(days=1), effective_date=first.due,
-        type="debit", source="manual",
+        type="debit", source="sync",
     ))
     await session.commit()
 
@@ -479,7 +479,8 @@ async def test_tells_each_cards_bills_when_asked(session, group, card, market, t
     lines = reply.splitlines()
     assert "Azul" in lines
     assert any(first.due.strftime("%d/%m") in line and "R$ 80,00" in line for line in lines)
-    assert any((app_today() - timedelta(days=1)).strftime("%d/%m") in line for line in lines[-1:])
+    assert any(line.endswith((app_today() - timedelta(days=1)).strftime("%d/%m")) for line in lines)
+    assert "pagamento antecipado" in lines[-1]
     assert len([line for line in lines if "R$" in line]) == len(listed.bills)
 
 
@@ -499,6 +500,25 @@ async def test_the_bills_say_what_the_bank_published_beside_what_is_counted(sess
     reply = await whatsapp_service.answer(session, "faturas")
 
     assert reply is not None and "R$ 85,50" in reply
+
+
+@pytest.mark.asyncio
+async def test_the_bills_say_when_the_bank_was_last_read_in_the_workspaces_time(session, group, card, market):
+    from app.models.bank_connection import BankConnection
+
+    connection = BankConnection(
+        user_id=card.user_id, workspace_id=card.workspace_id, provider="test", external_id="conn-1",
+        institution_name="Bank", status="active", last_sync_at=datetime(2031, 12, 30, 22, 15, tzinfo=timezone.utc),
+    )
+    session.add(connection)
+    await session.flush()
+    card.connection_id, card.statement_close_day, card.payment_due_day = connection.id, 3, 10
+    await session.commit()
+
+    with patch.object(whatsapp_service, "get_workspace_timezone", AsyncMock(return_value=ZoneInfo("America/Sao_Paulo"))):
+        reply = await whatsapp_service.answer(session, "faturas")
+
+    assert reply is not None and "30/12 19:15" in reply
 
 
 @pytest.mark.asyncio

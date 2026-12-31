@@ -4,10 +4,12 @@ The bill to pay next and the ones after it, with what Securo counts on each
 and, once the bank published the bill, what the bank says it is. What counts
 is what `counts_on_bill` says the bank bills, placed where a purchase is
 placed everywhere else: on the bill chosen by hand, or else on the one its
-`effective_date` names.
+`effective_date` names. A bill is one cycle of the card, not a calendar
+month: the bank may publish it due a few days off the card's own due day,
+into the next month too.
 """
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal, Optional
@@ -26,6 +28,10 @@ from app.services.credit_card_service import _clamp_day, close_date_for_bill
 #: The bill to pay next and the two after it: a purchase made today is on one of them.
 BILLS_AHEAD = 3
 _CENT = Decimal("0.01")
+#: How far from the card's own due day the bank may publish a bill due, weekends and holidays counted.
+_DUE_DAY_MOVES = timedelta(days=15)
+#: What the person typed or told and what Securo wrote itself: not what the bank sent.
+_NOT_FROM_THE_BANK = ("manual", "recurring", "opening_balance")
 
 #: closed: takes no more purchases and waits to be paid. open: the one a purchase
 #: made today goes on. upcoming: holds only what was dated ahead, as installments are.
@@ -51,10 +57,30 @@ class CardBills:
     #: Without its closing and due days a card has no bills to tell apart.
     has_cycle: bool
     bills: list[Bill]
-    #: The day of the newest purchase Securo has of the card: what the bank shows after it is missing here.
+    #: The day of the newest purchase the bank sent, by a connection or a file: what the bank shows
+    #: after it is missing here, unless the person told it.
     newest_purchase: Optional[date]
     #: When the bank was last read, for a card that comes from a connection.
     synced_at: Optional[datetime]
+
+
+@dataclass
+class _Cycle:
+    """One bill of the card: the day the card's own days put it due on, and
+    the bill the bank published for it, if it did."""
+    own_due: date
+    published: Optional[CreditCardBill] = None
+    total: Decimal = field(default_factory=Decimal)
+
+    @property
+    def due(self) -> date:
+        return self.published.due_date if self.published else self.own_due
+
+    @property
+    def last_day(self) -> date:
+        """Rows dated after the bill before and up to this day are on this one:
+        the bank dates them on its due date, Securo on the card's own."""
+        return max(self.own_due, self.due)
 
 
 def _month(day: date) -> date:
@@ -65,47 +91,66 @@ def _next_month(month: date) -> date:
     return (month + timedelta(days=32)).replace(day=1)
 
 
-async def _published(session: AsyncSession, card: Account, since: date) -> dict[date, CreditCardBill]:
-    """The bills the bank published, by the month they fall due in."""
+def _previous_month(month: date) -> date:
+    return (month - timedelta(days=1)).replace(day=1)
+
+
+async def _published(session: AsyncSession, card: Account, since: date) -> list[CreditCardBill]:
     rows = await session.execute(
         select(CreditCardBill)
         .where(CreditCardBill.account_id == card.id, CreditCardBill.due_date >= since)
         .order_by(CreditCardBill.due_date)
     )
-    # Two in one month would be the bank's doing: the later one is the bill of that month.
-    return {_month(bill.due_date): bill for bill in rows.scalars()}
+    return list(rows.scalars())
 
 
-async def _counted(session: AsyncSession, card: Account, since: date, until: date) -> dict[date, Decimal]:
-    """What counts on the bill of each month, refunds taken off."""
+async def _counted(session: AsyncSession, card: Account, after: date, until: date) -> list[tuple[date, Decimal]]:
+    """What counts on a bill, by the day it is placed on, refunds taken off."""
     placed = func.coalesce(Transaction.effective_bill_date, Transaction.effective_date)
     rows = await session.execute(
         select(placed, Transaction.type, func.sum(amount_in_account_currency(card.currency)))
         .where(
             Transaction.account_id == card.id,
-            placed >= since,
-            placed < until,
+            placed > after,
+            placed <= until,
             counts_on_bill(),
             Transaction.source != "opening_balance",
         )
         .group_by(placed, Transaction.type)
     )
-    totals: dict[date, Decimal] = {}
-    for on, kind, amount in rows:
-        signed = Decimal(str(amount or 0)) * (1 if kind == "debit" else -1)
-        totals[_month(on)] = totals.get(_month(on), Decimal(0)) + signed
-    return totals
+    return [(on, Decimal(str(amount or 0)) * (1 if kind == "debit" else -1)) for on, kind, amount in rows]
+
+
+async def _cycles(session: AsyncSession, card: Account, today: date, due_day: int) -> list[_Cycle]:
+    """The card's bills around today, each with the bank's bill and its total.
+    The first only marks where the second begins."""
+    # Two months back: a bill the bank moved into this month is still to pay,
+    # and the one before it says where it begins.
+    month = _previous_month(_previous_month(_month(today)))
+    cycles: list[_Cycle] = []
+    while len(cycles) < BILLS_AHEAD + 4:
+        cycles.append(_Cycle(_clamp_day(month.year, month.month, due_day)))
+        month = _next_month(month)
+    for bill in await _published(session, card, cycles[0].own_due - _DUE_DAY_MOVES):
+        nearest = min(cycles, key=lambda cycle: abs(cycle.own_due - bill.due_date))
+        if abs(nearest.own_due - bill.due_date) <= _DUE_DAY_MOVES:
+            # Two for one cycle would be the bank's doing: the later one stands.
+            nearest.published = bill
+    for on, amount in await _counted(session, card, cycles[0].last_day, cycles[-1].last_day):
+        # The first whose last day has not passed: last days only grow.
+        next(cycle for cycle in cycles[1:] if on <= cycle.last_day).total += amount
+    return cycles[1:]
 
 
 async def _newest_purchase(session: AsyncSession, card: Account, today: date) -> Optional[date]:
-    """The day of the last purchase made, installments dated ahead aside."""
+    """The day of the last purchase the bank sent, installments dated ahead aside."""
     return await session.scalar(
         select(func.max(Transaction.date)).where(
             Transaction.account_id == card.id,
             Transaction.type == "debit",
             Transaction.date <= today,
             counts_on_bill(),
-            Transaction.source != "opening_balance",
+            Transaction.source.not_in(_NOT_FROM_THE_BANK),
         )
     )
 
@@ -114,34 +159,24 @@ async def _bills(session: AsyncSession, card: Account, today: date) -> list[Bill
     close_day, due_day = card.statement_close_day, card.payment_due_day
     if not close_day or not due_day:
         return []
-    first = _month(today)
-    # One month more than is listed: this month's bill may already be due.
-    months = [first]
-    while len(months) <= BILLS_AHEAD:
-        months.append(_next_month(months[-1]))
-    published = await _published(session, card, first)
-    counted = await _counted(session, card, first, _next_month(months[-1]))
-
     bills: list[Bill] = []
     open_found = False
-    for month in months:
-        bank = published.get(month)
-        due = bank.due_date if bank else _clamp_day(month.year, month.month, due_day)
-        if due < today or len(bills) == BILLS_AHEAD:
+    for cycle in await _cycles(session, card, today, due_day):
+        if cycle.due < today or len(bills) == BILLS_AHEAD:
             continue
-        closes = close_date_for_bill(due, close_day)
-        # A purchase on the closing day already goes on the next bill.
+        closes = close_date_for_bill(cycle.own_due, close_day)
         state: State = "upcoming"
-        if bank or closes <= today:
+        # A purchase on the closing day already goes on the next bill.
+        if cycle.published or closes <= today:
             state = "closed"
         elif not open_found:
             state, open_found = "open", True
         bills.append(Bill(
-            due=due,
+            due=cycle.due,
             closes=closes,
             state=state,
-            total=counted.get(month, Decimal(0)).quantize(_CENT),
-            bank_total=bank.total_amount.quantize(_CENT) if bank else None,
+            total=cycle.total.quantize(_CENT),
+            bank_total=cycle.published.total_amount.quantize(_CENT) if cycle.published else None,
         ))
     return bills
 

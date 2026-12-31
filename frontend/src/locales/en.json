@@ -4950,8 +4950,9 @@
       "upcoming": "Upcoming",
       "due": "due {{date}}",
       "bank": "Bank says {{amount}}",
-      "newest": "Newest purchase here: {{date}}",
-      "synced": "Bank read on {{date}}"
+      "newest": "Newest purchase from the bank: {{date}}",
+      "synced": "Bank read on {{date}}",
+      "note": "Each total is the bill's purchases; payments made ahead are not taken off."
     },
     "cards": {
       "title": "Credit cards",

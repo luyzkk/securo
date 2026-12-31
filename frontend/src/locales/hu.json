@@ -4950,8 +4950,9 @@
       "upcoming": "Jövőbeli",
       "due": "esedékes: {{date}}",
       "bank": "A bank szerint: {{amount}}",
-      "newest": "Legutóbbi vásárlás itt: {{date}}",
-      "synced": "Bank beolvasva: {{date}}"
+      "newest": "Legutóbbi vásárlás a banktól: {{date}}",
+      "synced": "Bank beolvasva: {{date}}",
+      "note": "Minden összeg a számla vásárlásainak összege; az előre teljesített befizetéseket nem vonjuk le."
     },
     "cards": {
       "title": "Hitelkártyák",

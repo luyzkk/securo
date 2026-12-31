@@ -4951,8 +4951,9 @@
       "upcoming": "Künftig",
       "due": "fällig am {{date}}",
       "bank": "Laut Bank: {{amount}}",
-      "newest": "Letzter Kauf hier: {{date}}",
-      "synced": "Bank gelesen am {{date}}"
+      "newest": "Letzter Kauf von der Bank: {{date}}",
+      "synced": "Bank gelesen am {{date}}",
+      "note": "Jeder Betrag ist die Summe der Käufe der Abrechnung; Vorauszahlungen werden nicht abgezogen."
     },
     "cards": {
       "title": "Kreditkarten",

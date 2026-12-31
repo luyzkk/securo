@@ -4965,8 +4965,9 @@
       "upcoming": "Futuro",
       "due": "scade il {{date}}",
       "bank": "Secondo la banca: {{amount}}",
-      "newest": "Ultimo acquisto ricevuto: {{date}}",
-      "synced": "Banca letta il {{date}}"
+      "newest": "Ultimo acquisto arrivato dalla banca: {{date}}",
+      "synced": "Banca letta il {{date}}",
+      "note": "Ogni importo somma gli acquisti dell'estratto conto; i pagamenti anticipati non vengono sottratti."
     },
     "cards": {
       "title": "Carte di credito",

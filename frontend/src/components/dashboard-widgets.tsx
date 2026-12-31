@@ -635,7 +635,7 @@ export function CreditCardsWidget({ scope }: { scope: DashboardScope }) {
 /**
  * Each card's next bills as Securo counts them, to hold against the bank's
  * app: beside a bill the bank already published stands the bank's own figure,
- * and under each card how fresh what Securo has of it is.
+ * and under each card how fresh what the bank sent of it is.
  */
 export function CardBillsWidget({ scope }: { scope: DashboardScope }) {
   const { t } = useTranslation()
@@ -696,6 +696,7 @@ export function CardBillsWidget({ scope }: { scope: DashboardScope }) {
               </section>
             )
           })}
+          <p className="border-t border-border pt-2 text-xs text-muted-foreground">{t('widgets.cardBills.note')}</p>
         </div>
       )}
     </WidgetCard>

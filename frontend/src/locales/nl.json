@@ -4952,8 +4952,9 @@
       "upcoming": "Toekomstig",
       "due": "vervalt op {{date}}",
       "bank": "Volgens de bank: {{amount}}",
-      "newest": "Laatste aankoop hier: {{date}}",
-      "synced": "Bank gelezen op {{date}}"
+      "newest": "Laatste aankoop van de bank: {{date}}",
+      "synced": "Bank gelezen op {{date}}",
+      "note": "Elk bedrag is de som van de aankopen op het afschrift; vooruitbetalingen worden niet afgetrokken."
     },
     "cards": {
       "title": "Creditcards",

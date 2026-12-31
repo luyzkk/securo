@@ -5108,8 +5108,9 @@
       "upcoming": "Przyszły",
       "due": "termin {{date}}",
       "bank": "Według banku: {{amount}}",
-      "newest": "Ostatni zakup tutaj: {{date}}",
-      "synced": "Bank odczytany {{date}}"
+      "newest": "Ostatni zakup z banku: {{date}}",
+      "synced": "Bank odczytany {{date}}",
+      "note": "Każda kwota to suma zakupów z rachunku; wcześniejsze wpłaty nie są odejmowane."
     },
     "cards": {
       "title": "Karty kredytowe",

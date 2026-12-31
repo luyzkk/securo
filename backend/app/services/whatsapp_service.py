@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -74,7 +75,9 @@ _TEXTS = {
         "closed": "Fechada",
         "open": "Aberta",
         "upcoming": "Futura",
-        "newest": "Última compra que chegou: {day}",
+        "newest": "Última compra vinda do banco: {day}",
+        "synced": "Banco lido em {when}",
+        "bills_note": "Cada valor soma as compras da fatura; pagamento antecipado não é descontado.",
         "no_cycle": "Faltam os dias de fechamento e vencimento, no Securo.",
         "no_cards": "Nenhum cartão de crédito aberto.",
         "left": "{month}: sobram {amount}",
@@ -118,7 +121,9 @@ _TEXTS = {
         "closed": "Closed",
         "open": "Open",
         "upcoming": "Upcoming",
-        "newest": "Newest purchase here: {day}",
+        "newest": "Newest purchase from the bank: {day}",
+        "synced": "Bank read on {when}",
+        "bills_note": "Each total is the bill's purchases; payments made ahead are not taken off.",
         "no_cycle": "Its closing and due days are missing, in Securo.",
         "no_cards": "No open credit cards.",
         "left": "{month}: {amount} left",
@@ -252,7 +257,7 @@ async def digest(session: AsyncSession) -> str:
     return "\n".join(lines)
 
 
-def _card_lines(card: CardBills, speaker: _Speaker) -> list[str]:
+def _card_lines(card: CardBills, speaker: _Speaker, zone: ZoneInfo) -> list[str]:
     texts = _TEXTS[speaker.locale]
     lines = [card.name]
     if not card.has_cycle:
@@ -267,6 +272,10 @@ def _card_lines(card: CardBills, speaker: _Speaker) -> list[str]:
         lines.append(line)
     if card.newest_purchase:
         lines.append(texts["newest"].format(day=card.newest_purchase.strftime("%d/%m")))
+    if card.synced_at:
+        # Stored in UTC, with or without saying so.
+        read = card.synced_at if card.synced_at.tzinfo else card.synced_at.replace(tzinfo=timezone.utc)
+        lines.append(texts["synced"].format(when=read.astimezone(zone).strftime("%d/%m %H:%M")))
     return lines
 
 
@@ -276,9 +285,14 @@ async def bills(session: AsyncSession) -> str:
     texts = _TEXTS[speaker.locale]
     async with bound(session, speaker.workspace_id), use_timezone(session, speaker.workspace_id):
         cards = await card_bills_service.card_bills(session, speaker.workspace_id)
+        zone = await get_workspace_timezone(session, speaker.workspace_id)
     if not cards:
         return f"{MARK} {texts['no_cards']}"
-    return "\n\n".join([f"{MARK} {texts['bills']}", *["\n".join(_card_lines(card, speaker)) for card in cards]])
+    return "\n\n".join([
+        f"{MARK} {texts['bills']}",
+        *["\n".join(_card_lines(card, speaker, zone)) for card in cards],
+        texts["bills_note"],
+    ])
 
 
 async def _accounts(session: AsyncSession, workspace_id: uuid.UUID) -> list[Named]:

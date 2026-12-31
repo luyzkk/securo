@@ -109,6 +109,50 @@ async def test_a_bill_due_today_is_still_listed(session: AsyncSession, test_user
     assert found.bills[0].due == TODAY and found.bills[0].state == "closed"
 
 
+@pytest.mark.parametrize("today", [date(2031, 12, 31), date(2032, 1, 2)])
+async def test_a_bill_the_bank_moved_into_the_next_month_stays_its_own_bill(
+    session: AsyncSession, test_user: User, test_workspace: Workspace, monkeypatch, today,
+):
+    """Due on the 31st, a holiday: the bank publishes December's bill due on January 4."""
+    monkeypatch.setattr(card_bills_service, "app_today", lambda: today)
+    card = await _card(session, test_user, test_workspace, close=24, due=31)
+    session.add(CreditCardBill(
+        user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, external_id="bill-1",
+        due_date=date(2032, 1, 4), total_amount=Decimal("500.00"), currency=card.currency,
+    ))
+    await _row(session, card, "450", date(2032, 1, 4))  # Linked by the sync: dated on the bank's due date.
+    await _row(session, card, "50", date(2031, 12, 31))  # Told by hand: dated on the card's own due day.
+    await _row(session, card, "200", date(2032, 1, 31))
+    await _row(session, card, "999", date(2031, 11, 30))  # The bill before: paid and gone.
+
+    found = await _only_card(session, test_workspace)
+
+    assert [(bill.due, bill.closes, bill.state, bill.total, bill.bank_total) for bill in found.bills] == [
+        (date(2032, 1, 4), date(2031, 12, 24), "closed", Decimal("500.00"), Decimal("500.00")),
+        (date(2032, 1, 31), date(2032, 1, 24), "open", Decimal("200.00"), None),
+        (date(2032, 2, 29), date(2032, 2, 24), "upcoming", Decimal("0.00"), None),
+    ]
+
+
+async def test_a_bill_the_bank_published_a_few_days_early_keeps_what_is_dated_on_the_cards_day(
+    session: AsyncSession, test_user: User, test_workspace: Workspace,
+):
+    card = await _card(session, test_user, test_workspace, close=26, due=2)
+    session.add(CreditCardBill(
+        user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, external_id="bill-1",
+        due_date=date(2031, 12, 31), total_amount=Decimal("90.00"), currency=card.currency,
+    ))
+    await _row(session, card, "60", date(2031, 12, 31))
+    await _row(session, card, "30", date(2032, 1, 2))
+
+    found = await _only_card(session, test_workspace)
+
+    assert [(bill.due, bill.state, bill.total, bill.bank_total) for bill in found.bills][:2] == [
+        (date(2031, 12, 31), "closed", Decimal("90.00"), Decimal("90.00")),
+        (date(2032, 2, 2), "open", Decimal("0.00"), None),
+    ]
+
+
 async def test_counts_what_the_bank_bills(session: AsyncSession, test_user: User, test_workspace: Workspace):
     card = await _card(session, test_user, test_workspace)
     bill = date(2032, 1, 2)
@@ -162,15 +206,18 @@ async def test_says_which_is_the_newest_purchase_it_has_of_the_card(
 ):
     card = await _card(session, test_user, test_workspace, name="Used")
     await _card(session, test_user, test_workspace, name="Unused")
-    await _row(session, card, "10", date(2032, 1, 2), date=date(2031, 12, 20))
-    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 29))
-    await _row(session, card, "10", date(2032, 3, 2), date=date(2032, 1, 29))  # An installment dated ahead.
-    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 30), is_ignored=True)
-    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 31), type="credit")  # Not a purchase.
+    await _row(session, card, "10", date(2032, 1, 2), date=date(2031, 12, 20), source="sync")
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 27), source="csv")
+    # Told or typed by the person, or written by Securo: not what the bank sent.
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 28), source="manual")
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 29), source="recurring")
+    await _row(session, card, "10", date(2032, 3, 2), date=date(2032, 1, 29), source="sync")  # Dated ahead.
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 30), source="sync", is_ignored=True)
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 31), source="sync", type="credit")
 
     unused, used = await card_bills_service.card_bills(session, test_workspace.id)
 
-    assert (used.newest_purchase, unused.newest_purchase) == (date(2031, 12, 29), None)
+    assert (used.newest_purchase, unused.newest_purchase) == (date(2031, 12, 27), None)
 
 
 async def test_a_card_without_its_days_has_no_bills_to_list(
@@ -228,7 +275,7 @@ async def test_answers_over_the_api_to_someone_who_only_reads(
     assert response.status_code == 200
     [body] = response.json()
     assert (body["account_id"], body["name"], body["has_cycle"]) == (str(card.id), "Card", True)
-    assert (body["newest_purchase"], body["synced_at"]) == ("2031-12-20", None)
+    assert (body["newest_purchase"], body["synced_at"]) == (None, None)
     assert body["bills"][0] == {
         "due": "2032-01-02", "closes": "2031-12-26", "state": "closed", "total": "100.10", "bank_total": None,
     }

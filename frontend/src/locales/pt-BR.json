@@ -4965,8 +4965,9 @@
       "upcoming": "Futura",
       "due": "vence {{date}}",
       "bank": "No banco: {{amount}}",
-      "newest": "Última compra que chegou: {{date}}",
-      "synced": "Banco lido em {{date}}"
+      "newest": "Última compra vinda do banco: {{date}}",
+      "synced": "Banco lido em {{date}}",
+      "note": "Cada valor soma as compras da fatura; pagamento antecipado não é descontado."
     },
     "cards": {
       "title": "Cartões de crédito",
