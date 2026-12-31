@@ -1,0 +1,33 @@
+# 9009. Each card's next bills are listed, to check against the bank
+
+- Status: Accepted
+- Date: 2026-12-31
+- Origin: the owner of this fork (luyzkk/securo)
+- Extends: [9005](9005-the-bill-the-bank-announces.md), [9008](9008-a-whatsapp-group-as-a-way-in-and-out.md)
+
+## Context
+
+The owner trusts the month's leftover (ADR 9001) only as far as the cards in it match the bank. The bank's app shows one number per bill; Securo showed the card's whole debt on the dashboard and each cycle only inside the card's page, one at a time. When a connection stops sending purchases, nothing on the dashboard said so: the bill simply stayed lower than the bank's.
+
+## Decision
+
+- **One list, read only.** `card_bills` in `backend/app/services/card_bills_service.py` gives, for each open credit card of the workspace, the bill to pay next and the two after it (`BILLS_AHEAD`): its due date, the day it closes, and whether it is `closed` (waiting to be paid), `open` (where a purchase made today goes) or `upcoming` (holding only what is dated ahead, as installments are). Nothing is stored.
+- **A bill's total is what the bank bills.** Rows are placed as everywhere else, on the bill chosen by hand or else on the one `effective_date` names (ADR 9005), and counted with `counts_on_bill()` from `backend/app/services/_query_filters.py`: purchases whatever their category, refunds taken off, payments and ignored rows left out. This is the number to hold against the bank's app, not the month's spending, which leaves out categories kept out of reports.
+- **The bank's own figure stands beside it** once the bank published the bill (`CreditCardBill`): `bank_total`, and the bank's due date for that month. A difference is shown, not explained.
+- **How fresh the card is, is said with it**: the day of the newest purchase Securo has of the card, and when the bank was last read for a card that comes from a connection. What the bank's app shows after that day is what is missing here.
+- **A card without its closing and due days is listed without bills**, and says the days are missing.
+- **Route**: `GET /api/card-bills`. It only reads, so a viewer may ask. It is closed to access tokens (ADR 0012).
+- **Screen**: `CardBillsWidget` in `frontend/src/components/dashboard-widgets.tsx`, an optional dashboard widget (`card-bills` in `frontend/src/lib/library.ts`). Inside a collection it keeps to that collection's cards.
+- **In the WhatsApp group** (ADR 9008), a message that begins with `faturas` or `bills` gets the same list from `bills` in `backend/app/services/whatsapp_service.py`.
+
+## Consequences
+
+- The list is as good as what reached Securo. A purchase the bank has not sent and nobody told (ADR 9004) is in the bank's number and not in this one; the newest purchase's day is there to make that visible.
+- A purchase the bank postpones counts on the bill the bank announces (ADR 9005), so the open bill here can be lower than the card's open cycle on its page, which lists what was bought in the cycle.
+- Two published bills due in one month would show the later one; no bank the owner uses does that.
+
+## Enforced by
+
+- `backend/tests/test_card_bills.py`: which bills are listed and their state around the closing day, what counts on a bill, the bank's figure and due date, the newest purchase, the workspace boundary, and the route for a viewer and without a session.
+- `backend/tests/test_whatsapp_group.py`: the list in the group, with the bank's figure, for a card without its days and without cards.
+- `frontend/src/components/dashboard-widgets.test.tsx`: the widget's states, the collection's cards, and the empty answers.

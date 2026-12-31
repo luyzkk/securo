@@ -24,6 +24,7 @@ This repository is a fork (luyzkk/securo). Its own decisions are numbered from 9
 | [9005](9005-the-bill-the-bank-announces.md) | An unbilled card purchase counts on the bill the bank says it is on: a later month it announces, or the due day it dates an installment on |
 | [9007](9007-the-production-stack-from-this-checkout.md) | The owner's instance runs the production stack built from the checkout, with text answers compressed |
 | [9008](9008-a-whatsapp-group-as-a-way-in-and-out.md) | A WhatsApp group is a way in and out: the leftover goes there at set hours, and a purchase told there in one line is recorded as on the screen |
+| [9009](9009-each-cards-bills-to-check-against-the-bank.md) | Each card's next bills are listed with the bank's own figure and how fresh the card is, on the dashboard and in the group, to check against the bank |
 
 ## Index
 

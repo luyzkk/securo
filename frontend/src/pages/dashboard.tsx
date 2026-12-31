@@ -73,6 +73,7 @@ import { WidgetGrid } from '@/components/widget-grid'
 import {
   AgingWidget,
   AssistantWidget,
+  CardBillsWidget,
   CreditCardsWidget,
   InvoicesDueWidget,
   PluginWidget,
@@ -949,6 +950,7 @@ export default function DashboardPage() {
     'month-leftover': <MonthLeftoverWidget scope={widgetScope} />,
     upcoming: <UpcomingWidget scope={widgetScope} />,
     flagged: <FlaggedWidget scope={widgetScope} onOpen={(tx) => { setEditingTx(tx); setDialogOpen(true) }} />,
+    'card-bills': <CardBillsWidget scope={widgetScope} />,
     'credit-cards': <CreditCardsWidget scope={widgetScope} />,
     assistant: <AssistantWidget />,
     receivables: <InvoiceTotalsWidget direction="receivable" scope={widgetScope} />,

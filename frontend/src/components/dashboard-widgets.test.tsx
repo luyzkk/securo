@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react'
 import {
   AgingWidget,
   AssistantWidget,
+  CardBillsWidget,
   FlaggedWidget,
   InvoicesDueWidget,
   InvoiceTotalsWidget,
@@ -22,7 +23,7 @@ import { WorkspaceContext } from '@/contexts/workspace-context'
 import { formatCurrency } from '@/lib/format'
 import { renderWithProviders, t } from '@/test/utils'
 import { pluginWidgetEntries } from '@/lib/library'
-import type { Account, DashboardSummary, InstalledPlugin, Invoice, InvoiceSummary, Transaction } from '@/types'
+import type { Account, CardBills, DashboardSummary, InstalledPlugin, Invoice, InvoiceSummary, Transaction } from '@/types'
 
 const api = vi.hoisted(() => ({
   dashboard: { summary: vi.fn(), spendingByCategory: vi.fn(), projectedTransactions: vi.fn() },
@@ -31,6 +32,7 @@ const api = vi.hoisted(() => ({
   categories: { list: vi.fn() },
   categoryGroups: { list: vi.fn() },
   toldPurchases: { list: vi.fn() },
+  cardBills: { list: vi.fn() },
   invoices: { summary: vi.fn() },
   invoiceSchedules: { summary: vi.fn() },
   transactions: { list: vi.fn(), flaggedSummary: vi.fn() },
@@ -281,6 +283,62 @@ describe('CreditCardsWidget', () => {
   it('says when there are no cards', async () => {
     api.accounts.list.mockResolvedValue([account({ type: 'checking', current_balance: 100 })])
     renderWithProviders(<CreditCardsWidget scope={PAST} />)
+    expect(await screen.findByText(t('widgets.cards.none'))).toBeInTheDocument()
+  })
+})
+
+describe('CardBillsWidget', () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { day: '2-digit', month: 'short' })
+  const card = (overrides: Partial<CardBills>): CardBills => ({
+    account_id: 'card', name: 'Card', currency: 'USD', has_cycle: true, bills: [], newest_purchase: null, synced_at: null,
+    ...overrides,
+  })
+
+  it('lists the next bills of each card, with what the bank says and how fresh the purchases are', async () => {
+    api.cardBills.list.mockResolvedValue([
+      card({
+        name: 'Card A',
+        newest_purchase: '2026-03-28',
+        synced_at: '2026-03-30T15:00:00Z',
+        bills: [
+          { due: '2026-04-10', closes: '2026-04-03', state: 'closed', total: '300.00', bank_total: '310.00' },
+          { due: '2026-05-10', closes: '2026-05-03', state: 'open', total: '120.50', bank_total: null },
+          { due: '2026-06-10', closes: '2026-06-03', state: 'upcoming', total: '40.00', bank_total: null },
+        ],
+      }),
+    ])
+    renderWithProviders(<CardBillsWidget scope={PAST} />)
+
+    const closed = (await screen.findByText(usd(300))).closest('li')!
+    expect(closed).toHaveTextContent(t('widgets.cardBills.closed'))
+    expect(closed).toHaveTextContent(t('widgets.cardBills.due', { date: day('2026-04-10') }))
+    expect(closed).toHaveTextContent(t('widgets.cardBills.bank', { amount: usd(310) }))
+    const open = screen.getByText(usd(120.5)).closest('li')!
+    expect(open).toHaveTextContent(t('widgets.cardBills.open'))
+    expect(open).not.toHaveTextContent(usd(310))
+    expect(screen.getByText(usd(40)).closest('li')).toHaveTextContent(t('widgets.cardBills.upcoming'))
+    expect(screen.getByText(t('widgets.cardBills.newest', { date: day('2026-03-28') }))).toBeInTheDocument()
+    const read = new Date('2026-03-30T15:00:00Z').toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    expect(screen.getByText(t('widgets.cardBills.synced', { date: read }))).toBeInTheDocument()
+  })
+
+  it('asks for the closing and due days of a card that has none', async () => {
+    api.cardBills.list.mockResolvedValue([card({ name: 'Bare', has_cycle: false })])
+    renderWithProviders(<CardBillsWidget scope={PAST} />)
+    expect(await screen.findByText(t('widgets.cardBills.noCycle'))).toBeInTheDocument()
+    expect(screen.getByText('Bare')).toBeInTheDocument()
+  })
+
+  it('keeps to the cards in the active collection', async () => {
+    api.cardBills.list.mockResolvedValue([card({ account_id: 'in', name: 'Inside' }), card({ account_id: 'out', name: 'Outside' })])
+    renderWithProviders(<CardBillsWidget scope={{ ...PAST, activeAccountIds: ['in'] }} />)
+    expect(await screen.findByText('Inside')).toBeInTheDocument()
+    expect(screen.queryByText('Outside')).not.toBeInTheDocument()
+  })
+
+  it('says when there are no cards', async () => {
+    api.cardBills.list.mockResolvedValue([])
+    renderWithProviders(<CardBillsWidget scope={PAST} />)
     expect(await screen.findByText(t('widgets.cards.none'))).toBeInTheDocument()
   })
 })

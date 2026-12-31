@@ -4942,6 +4942,18 @@
       "hint": "Wiederkehrende Transaktionen in den nächsten 30 Tagen.",
       "none": "In den nächsten {{days}} Tagen ist nichts fällig."
     },
+    "cardBills": {
+      "title": "Kartenabrechnungen",
+      "hint": "Die nächsten Abrechnungen jeder Karte, zum Abgleich mit der Banking-App.",
+      "noCycle": "Trage Abschluss- und Fälligkeitstag dieser Karte ein, um ihre Abrechnungen zu sehen.",
+      "closed": "Abgeschlossen",
+      "open": "Offen",
+      "upcoming": "Künftig",
+      "due": "fällig am {{date}}",
+      "bank": "Laut Bank: {{amount}}",
+      "newest": "Letzter Kauf hier: {{date}}",
+      "synced": "Bank gelesen am {{date}}"
+    },
     "cards": {
       "title": "Kreditkarten",
       "hint": "Was deine Karten schulden, und der Saldo nach dem Bezahlen.",

@@ -3,8 +3,8 @@ there (ADR 9008).
 
 The group speaks for one workspace, as its owner. A message that begins like a
 purchase is told to Securo the way the screen tells one (ADR 9004); one that
-asks for the leftover gets it (ADR 9001); any other is not for Securo and gets
-no answer.
+asks for the leftover gets it (ADR 9001), one that asks for the cards' bills
+gets them (ADR 9009); any other is not for Securo and gets no answer.
 """
 from __future__ import annotations
 
@@ -28,7 +28,13 @@ from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.models.workspace import WorkspaceMember
-from app.services import month_leftover_service, purchase_question_service, told_purchase_service
+from app.services import (
+    card_bills_service,
+    month_leftover_service,
+    purchase_question_service,
+    told_purchase_service,
+)
+from app.services.card_bills_service import CardBills
 from app.services.month_leftover_service import MonthLeftover
 from app.services.whatsapp_gateway import MARK
 from app.services.whatsapp_purchase_text import Named, Purchase, Unclear, is_purchase, read
@@ -36,6 +42,7 @@ from app.services.whatsapp_purchase_text import Named, Purchase, Unclear, is_pur
 #: As on the screen, where these take no purchase.
 _NOT_FOR_PURCHASES = ("loan", "investment")
 _ASKS_LEFTOVER = {"sobra", "saldo", "resumo", "leftover", "balance"}
+_ASKS_BILLS = {"faturas", "fatura", "bills", "bill"}
 _ASKS_HELP = {"ajuda", "help"}
 #: The messages already handled, the newest last.
 _HANDLED_KEY = "whatsapp_handled"
@@ -61,6 +68,15 @@ _MONTHS = {
 _TEXTS = {
     "pt": {
         "digest": "Sobra do mês",
+        "bills": "Faturas",
+        "bill": "{state}, vence {due}: {amount}",
+        "bill_bank": " (no banco: {amount})",
+        "closed": "Fechada",
+        "open": "Aberta",
+        "upcoming": "Futura",
+        "newest": "Última compra que chegou: {day}",
+        "no_cycle": "Faltam os dias de fechamento e vencimento, no Securo.",
+        "no_cards": "Nenhum cartão de crédito aberto.",
         "left": "{month}: sobram {amount}",
         "short": "{month}: faltam {amount}",
         "waiting_one": "1 compra esperando você dizer o que foi.",
@@ -90,11 +106,21 @@ _TEXTS = {
         "help": "Para anotar uma compra: comprei 87,40 na padaria, {category}, {account}\n"
                 "Parcelada: comprei 300 em 3x na loja, {category}, {account}\n"
                 "De outro dia: acrescente ontem, dia 28 ou 28/12\n"
-                "Para ver a sobra: sobra",
+                "Para ver a sobra: sobra\n"
+                "Para ver as faturas: faturas",
         "failed": "Não consegui anotar essa. Tente de novo ou anote pelo Securo.",
     },
     "en": {
         "digest": "Month leftover",
+        "bills": "Card bills",
+        "bill": "{state}, due {due}: {amount}",
+        "bill_bank": " (bank says {amount})",
+        "closed": "Closed",
+        "open": "Open",
+        "upcoming": "Upcoming",
+        "newest": "Newest purchase here: {day}",
+        "no_cycle": "Its closing and due days are missing, in Securo.",
+        "no_cards": "No open credit cards.",
         "left": "{month}: {amount} left",
         "short": "{month}: {amount} short",
         "waiting_one": "1 purchase is waiting for you to say what it was.",
@@ -124,7 +150,8 @@ _TEXTS = {
         "help": "To record a purchase: bought 87.40 at the bakery, {category}, {account}\n"
                 "In installments: bought 300 3x at the store, {category}, {account}\n"
                 "On another day: add yesterday, day 28 or 28/12\n"
-                "To see the leftover: leftover",
+                "To see the leftover: leftover\n"
+                "To see the card bills: bills",
         "failed": "I could not record this one. Try again or record it in Securo.",
     },
 }
@@ -223,6 +250,35 @@ async def digest(session: AsyncSession) -> str:
     elif waiting > 1:
         lines.append(texts["waiting_many"].format(count=waiting))
     return "\n".join(lines)
+
+
+def _card_lines(card: CardBills, speaker: _Speaker) -> list[str]:
+    texts = _TEXTS[speaker.locale]
+    lines = [card.name]
+    if not card.has_cycle:
+        return [*lines, texts["no_cycle"]]
+    for bill in card.bills:
+        line = texts["bill"].format(
+            state=texts[bill.state], due=bill.due.strftime("%d/%m"),
+            amount=money(bill.total, card.currency, speaker.locale),
+        )
+        if bill.bank_total is not None:
+            line += texts["bill_bank"].format(amount=money(bill.bank_total, card.currency, speaker.locale))
+        lines.append(line)
+    if card.newest_purchase:
+        lines.append(texts["newest"].format(day=card.newest_purchase.strftime("%d/%m")))
+    return lines
+
+
+async def bills(session: AsyncSession) -> str:
+    """Each card's next bills, to check against the bank's app."""
+    speaker = await _speaker(session)
+    texts = _TEXTS[speaker.locale]
+    async with bound(session, speaker.workspace_id), use_timezone(session, speaker.workspace_id):
+        cards = await card_bills_service.card_bills(session, speaker.workspace_id)
+    if not cards:
+        return f"{MARK} {texts['no_cards']}"
+    return "\n\n".join([f"{MARK} {texts['bills']}", *["\n".join(_card_lines(card, speaker)) for card in cards]])
 
 
 async def _accounts(session: AsyncSession, workspace_id: uuid.UUID) -> list[Named]:
@@ -423,6 +479,8 @@ async def answer(session: AsyncSession, text: str, *, at: Optional[datetime] = N
     asks_help = first in _ASKS_HELP or text.strip() == "?"
     if first in _ASKS_LEFTOVER:
         return await digest(session)
+    if first in _ASKS_BILLS:
+        return await bills(session)
     chosen = None if is_purchase(text) or asks_help else await _choice(session, text)
     if not (is_purchase(text) or asks_help or chosen):
         return None

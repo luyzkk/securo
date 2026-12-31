@@ -4956,6 +4956,18 @@
       "hint": "Transazioni ricorrenti in scadenza nei prossimi 30 giorni.",
       "none": "Nulla in scadenza nei prossimi {{days}} giorni."
     },
+    "cardBills": {
+      "title": "Estratti conto delle carte",
+      "hint": "I prossimi estratti conto di ogni carta, da confrontare con l'app della banca.",
+      "noCycle": "Indica i giorni di chiusura e di scadenza di questa carta per vedere i suoi estratti conto.",
+      "closed": "Chiuso",
+      "open": "Aperto",
+      "upcoming": "Futuro",
+      "due": "scade il {{date}}",
+      "bank": "Secondo la banca: {{amount}}",
+      "newest": "Ultimo acquisto ricevuto: {{date}}",
+      "synced": "Banca letta il {{date}}"
+    },
     "cards": {
       "title": "Carte di credito",
       "hint": "Quanto devono le carte, e il saldo che resta dopo averle pagate.",

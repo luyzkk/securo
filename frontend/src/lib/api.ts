@@ -163,6 +163,7 @@ import type {
   PortfolioInvestedPoint,
   PurchasePreview,
   PurchasePreviewRequest,
+  CardBills,
   WaitingPurchase,
   ToldPurchaseRequest,
   ToldPurchaseResult,
@@ -2763,6 +2764,11 @@ export const categoryFallback = {
   /** The newest similar ones, at most 499, and how many there are in all. */
   similar: async (transactionId: string): Promise<{ transactions: SimilarTransaction[]; total: number }> =>
     (await api.get(`/category-fallback/suggestions/${transactionId}/similar`)).data,
+}
+
+// Each card's next bills, to check against the bank (ADR 9009).
+export const cardBills = {
+  list: async (): Promise<CardBills[]> => (await api.get('/card-bills')).data,
 }
 
 // Telling a purchase before the bank does (ADR 9004).

@@ -4941,6 +4941,18 @@
       "hint": "Recurring transactions due in the next 30 days.",
       "none": "Nothing due in the next {{days}} days."
     },
+    "cardBills": {
+      "title": "Card bills",
+      "hint": "Each card's next bills, to check against the bank's app.",
+      "noCycle": "Set this card's closing and due days to see its bills.",
+      "closed": "Closed",
+      "open": "Open",
+      "upcoming": "Upcoming",
+      "due": "due {{date}}",
+      "bank": "Bank says {{amount}}",
+      "newest": "Newest purchase here: {{date}}",
+      "synced": "Bank read on {{date}}"
+    },
     "cards": {
       "title": "Credit cards",
       "hint": "What your cards owe, and the balance left once they're paid.",

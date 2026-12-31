@@ -4943,6 +4943,18 @@
       "hint": "Terugkerende transacties in de komende 30 dagen.",
       "none": "Niets te betalen in de komende {{days}} dagen."
     },
+    "cardBills": {
+      "title": "Kaartafschriften",
+      "hint": "De volgende afschriften van elke kaart, om te vergelijken met de app van de bank.",
+      "noCycle": "Vul de afsluit- en vervaldag van deze kaart in om de afschriften te zien.",
+      "closed": "Gesloten",
+      "open": "Open",
+      "upcoming": "Toekomstig",
+      "due": "vervalt op {{date}}",
+      "bank": "Volgens de bank: {{amount}}",
+      "newest": "Laatste aankoop hier: {{date}}",
+      "synced": "Bank gelezen op {{date}}"
+    },
     "cards": {
       "title": "Creditcards",
       "hint": "Wat je kaarten schuldig zijn, en het saldo na betaling.",

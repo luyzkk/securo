@@ -4956,6 +4956,18 @@
       "hint": "Transactions récurrentes dues dans les 30 prochains jours.",
       "none": "Rien à payer dans les {{days}} prochains jours."
     },
+    "cardBills": {
+      "title": "Relevés de carte",
+      "hint": "Les prochains relevés de chaque carte, à comparer avec l'appli de la banque.",
+      "noCycle": "Indiquez les jours de clôture et d'échéance de cette carte pour voir ses relevés.",
+      "closed": "Clôturé",
+      "open": "Ouvert",
+      "upcoming": "À venir",
+      "due": "échéance le {{date}}",
+      "bank": "Selon la banque : {{amount}}",
+      "newest": "Dernier achat reçu : {{date}}",
+      "synced": "Banque lue le {{date}}"
+    },
     "cards": {
       "title": "Cartes de crédit",
       "hint": "Ce que doivent vos cartes, et le solde restant une fois payées.",

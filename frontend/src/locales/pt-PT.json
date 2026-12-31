@@ -4955,6 +4955,18 @@
       "hint": "Transações recorrentes que vencem nos próximos 30 dias.",
       "none": "Nada vence nos próximos {{days}} dias."
     },
+    "cardBills": {
+      "title": "Faturas",
+      "hint": "As próximas faturas de cada cartão, para conferir com a app do banco.",
+      "noCycle": "Indique os dias de fecho e de vencimento deste cartão para ver as faturas.",
+      "closed": "Fechada",
+      "open": "Aberta",
+      "upcoming": "Futura",
+      "due": "vence a {{date}}",
+      "bank": "No banco: {{amount}}",
+      "newest": "Última compra recebida: {{date}}",
+      "synced": "Banco lido a {{date}}"
+    },
     "cards": {
       "title": "Cartões de crédito",
       "hint": "Quanto os cartões devem, e o saldo que sobra depois de pagar.",

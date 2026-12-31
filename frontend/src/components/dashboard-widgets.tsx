@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { ArrowRight, Flag, RefreshCw, SendHorizontal, Sparkles } from 'lucide-react'
 
-import { accounts as accountsApi, budgets, dashboard, invoiceSchedules, invoices as invoicesApi, transactions as transactionsApi } from '@/lib/api'
+import { accounts as accountsApi, budgets, cardBills as cardBillsApi, dashboard, invoiceSchedules, invoices as invoicesApi, transactions as transactionsApi } from '@/lib/api'
 import { flagState } from '@/lib/transaction-flag'
 import { AGING_BUCKETS, displayNumber } from '@/lib/invoice-utils'
 import { sumAccountBalances, getAccountLabel } from '@/lib/account-utils'
@@ -626,6 +626,76 @@ export function CreditCardsWidget({ scope }: { scope: DashboardScope }) {
               ))}
             </ul>
           )}
+        </div>
+      )}
+    </WidgetCard>
+  )
+}
+
+/**
+ * Each card's next bills as Securo counts them, to hold against the bank's
+ * app: beside a bill the bank already published stands the bank's own figure,
+ * and under each card how fresh what Securo has of it is.
+ */
+export function CardBillsWidget({ scope }: { scope: DashboardScope }) {
+  const { t } = useTranslation()
+  const locale = useDisplayLocale()
+  const dateLocale = useDateLocale()
+  const { mask } = usePrivacyMode()
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['card-bills'], queryFn: () => cardBillsApi.list() })
+  const cards = (data ?? []).filter((card) => (scope.activeAccountIds ? scope.activeAccountIds.includes(card.account_id) : true))
+  const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(dateLocale, { day: '2-digit', month: 'short' })
+  const moment = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+  return (
+    <WidgetCard title={t('widgets.cardBills.title')} action={<CardLink to="/accounts" label={t('widgets.viewAll')} />}>
+      {isLoading ? (
+        <Skeleton className="h-28 w-full" />
+      ) : isError ? (
+        <Failed onRetry={() => void refetch()} />
+      ) : cards.length === 0 ? (
+        <Empty>{t('widgets.cards.none')}</Empty>
+      ) : (
+        <div className="flex flex-1 flex-col gap-4">
+          {cards.map((card) => {
+            const money = (value: string) => mask(formatCurrency(Number(value), card.currency, locale))
+            return (
+              <section key={card.account_id} aria-label={card.name}>
+                <h4 className="truncate text-sm font-semibold">{card.name}</h4>
+                {!card.has_cycle ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{t('widgets.cardBills.noCycle')}</p>
+                ) : (
+                  <ul className="mt-1 divide-y divide-border">
+                    {card.bills.map((bill) => (
+                      <li key={bill.due} className="flex items-start justify-between gap-3 py-1.5">
+                        <span className="min-w-0 text-xs text-muted-foreground">
+                          <span className={cn('font-medium', bill.state === 'open' ? 'text-primary' : 'text-foreground')}>
+                            {t(`widgets.cardBills.${bill.state}`)}
+                          </span>
+                          {' · '}
+                          {t('widgets.cardBills.due', { date: day(bill.due) })}
+                        </span>
+                        <span className="shrink-0 text-end">
+                          <span dir="ltr" className="block text-sm font-semibold tabular-nums">{money(bill.total)}</span>
+                          {bill.bank_total !== null && (
+                            <span className="block text-xs tabular-nums text-muted-foreground">
+                              {t('widgets.cardBills.bank', { amount: money(bill.bank_total) })}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(card.newest_purchase || card.synced_at) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {card.newest_purchase && <span className="block">{t('widgets.cardBills.newest', { date: day(card.newest_purchase) })}</span>}
+                    {card.synced_at && <span className="block">{t('widgets.cardBills.synced', { date: moment(card.synced_at) })}</span>}
+                  </p>
+                )}
+              </section>
+            )
+          })}
         </div>
       )}
     </WidgetCard>

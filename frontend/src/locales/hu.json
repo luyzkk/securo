@@ -4941,6 +4941,18 @@
       "hint": "Ismétlődő tranzakciók a következő 30 napban.",
       "none": "A következő {{days}} napban nincs esedékes tétel."
     },
+    "cardBills": {
+      "title": "Kártyaszámlák",
+      "hint": "Az egyes kártyák következő számlái, hogy összevethesd a bank alkalmazásával.",
+      "noCycle": "Add meg a kártya zárási és fizetési napját, hogy lásd a számláit.",
+      "closed": "Lezárt",
+      "open": "Nyitott",
+      "upcoming": "Jövőbeli",
+      "due": "esedékes: {{date}}",
+      "bank": "A bank szerint: {{amount}}",
+      "newest": "Legutóbbi vásárlás itt: {{date}}",
+      "synced": "Bank beolvasva: {{date}}"
+    },
     "cards": {
       "title": "Hitelkártyák",
       "hint": "Mennyivel tartoznak a kártyáid, és mennyi marad a kifizetésük után.",

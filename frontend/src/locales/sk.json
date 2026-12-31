@@ -5133,6 +5133,18 @@
       "hint": "Opakované transakcie splatné v nasledujúcich 30 dňoch.",
       "none": "V nasledujúcich {{days}} dňoch nie je nič splatné."
     },
+    "cardBills": {
+      "title": "Vyúčtovania kariet",
+      "hint": "Najbližšie vyúčtovania každej karty, na porovnanie s aplikáciou banky.",
+      "noCycle": "Zadajte deň uzávierky a deň splatnosti tejto karty, aby ste videli jej vyúčtovania.",
+      "closed": "Uzavreté",
+      "open": "Otvorené",
+      "upcoming": "Budúce",
+      "due": "splatnosť {{date}}",
+      "bank": "Podľa banky: {{amount}}",
+      "newest": "Posledný nákup tu: {{date}}",
+      "synced": "Banka načítaná {{date}}"
+    },
     "cards": {
       "title": "Kreditné karty",
       "hint": "Koľko dlžíte na kartách a zostatok po ich zaplatení.",

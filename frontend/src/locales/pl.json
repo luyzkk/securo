@@ -5099,6 +5099,18 @@
       "hint": "Transakcje cykliczne w ciągu najbliższych 30 dni.",
       "none": "Nic do zapłaty w ciągu najbliższych {{days}} dni."
     },
+    "cardBills": {
+      "title": "Rachunki kart",
+      "hint": "Najbliższe rachunki każdej karty, do porównania z aplikacją banku.",
+      "noCycle": "Podaj dzień zamknięcia i dzień płatności tej karty, aby zobaczyć jej rachunki.",
+      "closed": "Zamknięty",
+      "open": "Otwarty",
+      "upcoming": "Przyszły",
+      "due": "termin {{date}}",
+      "bank": "Według banku: {{amount}}",
+      "newest": "Ostatni zakup tutaj: {{date}}",
+      "synced": "Bank odczytany {{date}}"
+    },
     "cards": {
       "title": "Karty kredytowe",
       "hint": "Ile są winne Twoje karty i saldo po ich spłacie.",

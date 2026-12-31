@@ -30,6 +30,7 @@ from app.models.category import Category
 from app.models.transaction import TOLD_KEY, Transaction
 from app.models.user import User
 from app.models.workspace import Workspace
+from app.services import card_bills_service
 from app.services import whatsapp_gateway as gateway
 from app.services import whatsapp_service
 from app.tasks import whatsapp_tasks
@@ -456,6 +457,62 @@ async def test_tells_the_leftover_when_asked(session, group, card, market, text)
 
     assert reply is not None and reply.startswith(gateway.MARK)
     assert whatsapp_service.month_name(app_today(), "pt-BR").capitalize() in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["faturas", "Fatura", "faturas?"])
+async def test_tells_each_cards_bills_when_asked(session, group, card, market, text):
+    card.statement_close_day, card.payment_due_day = 3, 10
+    await session.commit()
+    [listed] = await card_bills_service.card_bills(session, card.workspace_id)
+    first = listed.bills[0]
+    session.add(Transaction(
+        user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, description="Shop",
+        amount=Decimal("80"), currency="BRL", date=app_today() - timedelta(days=1), effective_date=first.due,
+        type="debit", source="manual",
+    ))
+    await session.commit()
+
+    reply = await whatsapp_service.answer(session, text)
+
+    assert reply is not None and reply.startswith(gateway.MARK)
+    lines = reply.splitlines()
+    assert "Azul" in lines
+    assert any(first.due.strftime("%d/%m") in line and "R$ 80,00" in line for line in lines)
+    assert any((app_today() - timedelta(days=1)).strftime("%d/%m") in line for line in lines[-1:])
+    assert len([line for line in lines if "R$" in line]) == len(listed.bills)
+
+
+@pytest.mark.asyncio
+async def test_the_bills_say_what_the_bank_published_beside_what_is_counted(session, group, card, market):
+    from app.models.credit_card_bill import CreditCardBill
+
+    card.statement_close_day, card.payment_due_day = 3, 10
+    await session.commit()
+    [listed] = await card_bills_service.card_bills(session, card.workspace_id)
+    session.add(CreditCardBill(
+        user_id=card.user_id, workspace_id=card.workspace_id, account_id=card.id, external_id="bill-1",
+        due_date=listed.bills[0].due, total_amount=Decimal("85.50"), currency="BRL",
+    ))
+    await session.commit()
+
+    reply = await whatsapp_service.answer(session, "faturas")
+
+    assert reply is not None and "R$ 85,50" in reply
+
+
+@pytest.mark.asyncio
+async def test_the_bills_ask_for_the_days_of_a_card_without_them_and_say_when_there_is_no_card(
+    session, group, card, market,
+):
+    without_days = await whatsapp_service.answer(session, "faturas")
+    card.is_closed = True
+    await session.commit()
+    without_cards = await whatsapp_service.answer(session, "faturas")
+
+    assert without_days is not None and "Azul" in without_days and "R$" not in without_days
+    assert without_cards is not None and "Azul" not in without_cards
+    assert without_days != without_cards
 
 
 @pytest.mark.asyncio

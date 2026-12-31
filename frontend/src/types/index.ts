@@ -3237,6 +3237,29 @@ export interface ToldPurchaseResult {
   already_there: PurchaseRow[]
 }
 
+/** One bill of a card: what Securo counts on it and, once published, what the bank says (ADR 9009). */
+export interface CardBill {
+  due: string
+  closes: string
+  /** closed: waiting to be paid. open: where a purchase made today goes. upcoming: only what is dated ahead. */
+  state: 'closed' | 'open' | 'upcoming'
+  total: string
+  bank_total: string | null
+}
+
+export interface CardBills {
+  account_id: string
+  name: string
+  currency: string
+  /** Without its closing and due days a card has no bills to list. */
+  has_cycle: boolean
+  bills: CardBill[]
+  /** The day of the newest purchase Securo has of the card. */
+  newest_purchase: string | null
+  /** When the bank was last read, for a card that comes from a connection. */
+  synced_at: string | null
+}
+
 export interface PurchasePreviewRequest {
   amount: string
   installments: number
