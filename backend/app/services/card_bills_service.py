@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -23,6 +23,7 @@ from app.models.account import Account
 from app.models.credit_card_bill import CreditCardBill
 from app.models.transaction import Transaction
 from app.services._query_filters import amount_in_account_currency, counts_on_bill
+from app.services.connection_service import _bill_closing_date
 from app.services.credit_card_service import _clamp_day, close_date_for_bill
 
 #: The bill to pay next and the two after it: a purchase made today is on one of them.
@@ -75,6 +76,11 @@ class _Cycle:
     @property
     def due(self) -> date:
         return self.published.due_date if self.published else self.own_due
+
+    def closes(self, close_day: int) -> date:
+        """The day the bank says it closes, or else the card's own closing day before it."""
+        said = _bill_closing_date(self.published, None) if self.published else None
+        return said or close_date_for_bill(self.own_due, close_day)
 
     @property
     def last_day(self) -> date:
@@ -143,7 +149,10 @@ async def _cycles(session: AsyncSession, card: Account, today: date, due_day: in
 
 
 async def _newest_purchase(session: AsyncSession, card: Account, today: date) -> Optional[date]:
-    """The day of the last purchase the bank sent, installments dated ahead aside."""
+    """The day of the last purchase the bank sent. A later part of a purchase
+    in installments is not one: the bank sent it when the purchase was made
+    and dates it on its own month. Nor is a charge Securo writes out of a
+    published bill."""
     return await session.scalar(
         select(func.max(Transaction.date)).where(
             Transaction.account_id == card.id,
@@ -151,6 +160,8 @@ async def _newest_purchase(session: AsyncSession, card: Account, today: date) ->
             Transaction.date <= today,
             counts_on_bill(),
             Transaction.source.not_in(_NOT_FROM_THE_BANK),
+            or_(Transaction.installment_number.is_(None), Transaction.installment_number <= 1),
+            or_(Transaction.external_id.is_(None), Transaction.external_id.not_like("bill_charge:%")),
         )
     )
 
@@ -164,10 +175,11 @@ async def _bills(session: AsyncSession, card: Account, today: date) -> list[Bill
     for cycle in await _cycles(session, card, today, due_day):
         if cycle.due < today or len(bills) == BILLS_AHEAD:
             continue
-        closes = close_date_for_bill(cycle.own_due, close_day)
+        closes = cycle.closes(close_day)
         state: State = "upcoming"
-        # A purchase on the closing day already goes on the next bill.
-        if cycle.published or closes <= today:
+        # A purchase on the closing day already goes on the next bill. A bill
+        # the bank publishes before that day still takes purchases.
+        if closes <= today:
             state = "closed"
         elif not open_found:
             state, open_found = "open", True

@@ -153,6 +153,26 @@ async def test_a_bill_the_bank_published_a_few_days_early_keeps_what_is_dated_on
     ]
 
 
+async def test_a_bill_the_bank_published_before_it_closes_is_still_the_open_one(
+    session: AsyncSession, test_user: User, test_workspace: Workspace,
+):
+    card = await _card(session, test_user, test_workspace, close=3, due=10)
+    session.add(CreditCardBill(
+        user_id=test_user.id, workspace_id=test_workspace.id, account_id=card.id, external_id="bill-1",
+        due_date=date(2032, 1, 10), total_amount=Decimal("40.00"), currency=card.currency,
+        raw_data={"billClosingDate": "2032-01-05T03:00:00.000Z"},
+    ))
+    await session.commit()
+
+    found = await _only_card(session, test_workspace)
+
+    assert [(bill.due, bill.closes, bill.state, bill.bank_total) for bill in found.bills] == [
+        (date(2032, 1, 10), date(2032, 1, 5), "open", Decimal("40.00")),
+        (date(2032, 2, 10), date(2032, 2, 3), "upcoming", None),
+        (date(2032, 3, 10), date(2032, 3, 3), "upcoming", None),
+    ]
+
+
 async def test_counts_what_the_bank_bills(session: AsyncSession, test_user: User, test_workspace: Workspace):
     card = await _card(session, test_user, test_workspace)
     bill = date(2032, 1, 2)
@@ -212,6 +232,16 @@ async def test_says_which_is_the_newest_purchase_it_has_of_the_card(
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 28), source="manual")
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 29), source="recurring")
     await _row(session, card, "10", date(2032, 3, 2), date=date(2032, 1, 29), source="sync")  # Dated ahead.
+    # A later part of a purchase made months ago, sent then and dated on its own month.
+    await _row(
+        session, card, "10", date(2032, 2, 2), date=date(2031, 12, 30), source="sync",
+        installment_number=3, total_installments=10,
+    )
+    # A charge Securo writes itself out of the bill the bank published.
+    await _row(
+        session, card, "10", date(2032, 1, 2), date=date(2031, 12, 30), source="sync",
+        external_id="bill_charge:bill-1:charge-1",
+    )
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 30), source="sync", is_ignored=True)
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 31), source="sync", type="credit")
 
