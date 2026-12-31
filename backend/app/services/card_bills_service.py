@@ -32,7 +32,7 @@ _CENT = Decimal("0.01")
 #: How far from the card's own due day the bank may publish a bill due, weekends and holidays counted.
 _DUE_DAY_MOVES = timedelta(days=15)
 #: What the person typed or told and what Securo wrote itself: not what the bank sent.
-_NOT_FROM_THE_BANK = ("manual", "recurring", "opening_balance")
+_NOT_FROM_THE_BANK = ("manual", "recurring", "transfer", "opening_balance")
 
 #: closed: takes no more purchases and waits to be paid. open: the one a purchase
 #: made today goes on. upcoming: holds only what was dated ahead, as installments are.

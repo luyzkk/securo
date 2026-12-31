@@ -231,6 +231,7 @@ async def test_says_which_is_the_newest_purchase_it_has_of_the_card(
     # Told or typed by the person, or written by Securo: not what the bank sent.
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 28), source="manual")
     await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 29), source="recurring")
+    await _row(session, card, "10", date(2032, 2, 2), date=date(2031, 12, 29), source="transfer")
     await _row(session, card, "10", date(2032, 3, 2), date=date(2032, 1, 29), source="sync")  # Dated ahead.
     # A later part of a purchase made months ago, sent then and dated on its own month.
     await _row(

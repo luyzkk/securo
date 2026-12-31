@@ -27,6 +27,7 @@ The owner trusts the month's leftover (ADR 9001) only as far as the cards in it 
 - The list is as good as what reached Securo. A purchase the bank has not sent and nobody told (ADR 9004) is in the bank's number and not in this one; the newest purchase's day is there to make that visible.
 - A purchase the bank postpones counts on the bill the bank announces (ADR 9005), so the open bill here can be lower than the card's open cycle on its page, which lists what was bought in the cycle.
 - Two published bills for one cycle would show the later one; no bank the owner uses does that.
+- When the bank closes a bill a few days off the card's own closing day, a purchase made in those days is placed by the card's own day until the bank bills it, so for those days it can count on the bill after the one shown as open.
 
 ## Enforced by
 
