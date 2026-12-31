@@ -20,6 +20,8 @@ FOOD = Named(uuid.uuid4(), "Alimentação")
 TRANSPORT = Named(uuid.uuid4(), "Transporte")
 CARE = Named(uuid.uuid4(), "Cuidados Pessoais")
 CATEGORIES = [MARKET, FOOD, TRANSPORT, CARE]
+#: A category whose name begins with the name of a way of paying.
+PENDING = Named(uuid.uuid4(), "Fintech a identificar")
 
 
 def _read(text: str):
@@ -180,11 +182,13 @@ def test_takes_the_category_said_alone_between_commas_over_one_in_the_name_of_th
     assert (got.amount, got.category_id, got.description) == (Decimal("22.50"), FOOD.id, "mercado exemplo")
 
 
-def test_takes_what_is_said_with_the_verb_for_what_was_bought_when_a_category_stands_alone_later():
-    got = _read("comprei 50 mercado, alimentação, azul")
-
-    assert isinstance(got, Purchase)
-    assert (got.category_id, got.description) == (FOOD.id, "mercado")
+def test_does_not_choose_between_a_category_alone_with_the_verb_and_one_alone_later():
+    assert _read("comprei 50 mercado, alimentação, azul") == Unclear(
+        ("categories",), {"categories": ("Mercado", "Alimentação")}
+    )
+    assert read(
+        "comprei 80 alimentação, azul, pela fintech", accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY,
+    ) == Unclear(("categories",), {"categories": ("Alimentação", "Fintech a identificar")})
 
 
 def test_does_not_choose_between_two_categories_each_alone_between_commas():
@@ -193,11 +197,7 @@ def test_does_not_choose_between_two_categories_each_alone_between_commas():
     )
 
 
-#: A category whose name begins with the name of a way of paying.
-PENDING = Named(uuid.uuid4(), "Fintech a identificar")
-
-
-@pytest.mark.parametrize("through", ["usando", "via", "usando a", "using"])
+@pytest.mark.parametrize("through", ["usando", "usando a", "usando a carteira", "using"])
 def test_does_not_take_how_it_was_paid_for_the_category(through):
     categories = CATEGORIES + [PENDING]
 
@@ -209,6 +209,25 @@ def test_does_not_take_how_it_was_paid_for_the_category(through):
     assert isinstance(alone, Purchase) and alone.category_id == FOOD.id
     assert alone.description.startswith("mercado exemplo")
     assert none == Unclear(("category",))
+
+
+@pytest.mark.parametrize("text", [
+    "comprei 50 mercado exemplo usando o cartão, alimentação, azul",
+    "comprei 50 mercado exemplo, azul usando o cartão, alimentação",
+    "comprei 50 mercado exemplo, azul, usando cartão, alimentação",
+])
+def test_how_it_was_paid_ends_at_the_comma(text):
+    got = _read(text)
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (FOOD.id, "mercado exemplo")
+
+
+def test_keeps_a_place_named_via_something():
+    got = _read("comprei 30 Via Sul, transporte, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (TRANSPORT.id, "Via Sul")
 
 
 def test_takes_a_category_named_by_how_it_begins_when_it_is_not_how_it_was_paid():

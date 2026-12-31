@@ -23,10 +23,11 @@ _VERBS = {"comprei", "gastei", "paguei", "bought", "spent", "paid"}
 _SMALL = {
     "a", "o", "as", "os", "um", "uma", "no", "na", "nos", "nas", "em", "de", "do", "da", "dos", "das",
     "com", "pelo", "pela", "por", "pra", "para", "e", "at", "in", "on", "the", "with", "of",
-    "cartao", "card", "credito", "credit", "usando", "via", "using", "through",
+    "cartao", "card", "credito", "credit", "usando", "using",
 }
-#: What comes after one of these is how it was paid, never what it was: "usando a carteira".
-_THROUGH = {"usando", "via", "using", "through"}
+#: What comes after one of these, up to the comma, is how it was paid and never
+#: what it was: "usando a carteira". Not "via", which also begins the name of a place.
+_THROUGH = {"usando", "using"}
 _COINS = {"reais", "real", "conto", "contos", "pila", "pilas"}
 _THOUSANDS = {"mil", "thousand"}
 _PARTS = {"x", "vezes", "parcelas", "prestacoes", "times", "installments"}
@@ -185,11 +186,11 @@ class _Message:
         )
 
     def paid_through(self, position: int) -> bool:
-        """The word comes after "usando" or "via", articles aside."""
-        before = position - 1
-        while before >= 0 and self.plain[before] in _SMALL - _THROUGH:
-            before -= 1
-        return before >= 0 and self.plain[before] in _THROUGH
+        """The word comes after "usando", between the same commas."""
+        return any(
+            self.plain[before] in _THROUGH and self.stretch[before] == self.stretch[position]
+            for before in range(position)
+        )
 
     def open_at(self, position: int) -> bool:
         return 0 <= position < len(self.words) and self.left[position]
@@ -410,16 +411,15 @@ def _heard(found: list[_Found]) -> tuple[str, ...]:
 def _category(message: _Message, found: list[_Found]) -> list[_Found]:
     """Which of the categories the message names is the purchase's.
 
-    What comes after "usando" or "via" is how it was paid. Of the rest, one
-    said alone between commas is the category, and the stretch with the verb
-    is where what was bought goes: "comprei 50 mercado, lazer" is leisure
-    bought at a market. Without one alone, it is whichever the message names.
-    Two left at the end of this are both given back, to be asked about.
+    What comes after "usando", up to the comma, is how it was paid. Of the
+    rest, one said alone between commas is the category, since a place may
+    have the word of another in its name ("mercado exemplo, lazer"); without
+    one alone, it is whichever the message names. Two left at the end of
+    this are both given back, to be asked about.
     """
     named = [one for one in found if not message.paid_through(one.at[0])]
     alone = [one for one in named if message.alone(one.at)]
-    later = [one for one in alone if message.stretch[one.at[0]] > 0]
-    chosen = _in_order(later or alone or named)
+    chosen = _in_order(alone or named)
     for one in found:
         # Any other is a word of what was bought or of how it was paid.
         if len(chosen) != 1 or one.choice is not chosen[0].choice:

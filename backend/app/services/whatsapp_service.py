@@ -83,7 +83,8 @@ _TEXTS = {
         "account": "como pagou ({names})",
         "category": "a categoria ({names})",
         "accounts": "uma forma de pagamento só (entendi {heard})",
-        "categories": "uma categoria só (entendi {heard}; escreva a categoria sozinha entre vírgulas)",
+        "categories": "uma categoria só (entendi {heard}). Escreva a categoria sozinha entre vírgulas "
+                      "e o lugar com o nome dele, como padaria tal",
         "and": " e ",
         "example": "Exemplo: comprei 87,40 na padaria, {category}, {account}",
         "help": "Para anotar uma compra: comprei 87,40 na padaria, {category}, {account}\n"
@@ -116,7 +117,8 @@ _TEXTS = {
         "account": "how it was paid ({names})",
         "category": "the category ({names})",
         "accounts": "one way of paying only (I read {heard})",
-        "categories": "one category only (I read {heard}; write the category alone between commas)",
+        "categories": "one category only (I read {heard}). Write the category alone between commas "
+                      "and the place by its name, as in such bakery",
         "and": " and ",
         "example": "Example: bought 87.40 at the bakery, {category}, {account}",
         "help": "To record a purchase: bought 87.40 at the bakery, {category}, {account}\n"
