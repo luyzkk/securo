@@ -82,6 +82,8 @@ _TEXTS = {
         "gone": "Essa cobrança não está mais esperando um nome. Responda outra para anotar como compra nova.",
         "account": "como pagou ({names})",
         "category": "a categoria ({names})",
+        "accounts": "uma forma de pagamento só (entendi {heard})",
+        "categories": "uma categoria só (entendi {heard}; escreva a categoria sozinha entre vírgulas)",
         "and": " e ",
         "example": "Exemplo: comprei 87,40 na padaria, {category}, {account}",
         "help": "Para anotar uma compra: comprei 87,40 na padaria, {category}, {account}\n"
@@ -113,6 +115,8 @@ _TEXTS = {
         "gone": "That charge is no longer waiting for a name. Answer another to record it as a new purchase.",
         "account": "how it was paid ({names})",
         "category": "the category ({names})",
+        "accounts": "one way of paying only (I read {heard})",
+        "categories": "one category only (I read {heard}; write the category alone between commas)",
         "and": " and ",
         "example": "Example: bought 87.40 at the bakery, {category}, {account}",
         "help": "To record a purchase: bought 87.40 at the bakery, {category}, {account}\n"
@@ -270,7 +274,10 @@ def _unclear(
 ) -> str:
     texts = _TEXTS[speaker.locale]
     names = {"account": _names(accounts), "category": _names(categories)}
-    missing = [texts[part].format(names=names.get(part, "")) for part in unclear.missing]
+    missing = [
+        texts[part].format(names=names.get(part, ""), heard=texts["and"].join(unclear.heard.get(part, ())))
+        for part in unclear.missing
+    ]
     return "\n".join([
         f"{MARK} {texts['unclear'].format(missing=texts['and'].join(missing))}",
         _example("example", speaker, accounts, categories),

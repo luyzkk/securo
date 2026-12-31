@@ -225,6 +225,20 @@ async def test_asks_again_when_something_is_missing_and_stores_nothing(session, 
 
 
 @pytest.mark.asyncio
+async def test_says_which_two_categories_it_read_instead_of_that_none_was_said(
+    session, group, card, market, test_user, test_workspace
+):
+    session.add(Category(user_id=test_user.id, workspace_id=test_workspace.id, name="Lazer"))
+    await session.commit()
+
+    reply = await whatsapp_service.answer(session, "comprei 50 lazer mercado azul")
+
+    assert await _told(session) == []
+    assert reply is not None and "Lazer e Mercado" in reply
+    assert "Faltou dizer a categoria" not in reply
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("text", [
     "comprei 50 mercado azul 31/02", "comprei 3x 100 mercado azul", "comprei 2 pizzas 80 mercado azul",
 ])

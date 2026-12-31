@@ -164,11 +164,68 @@ def test_does_not_date_a_purchase_by_a_day_it_cannot_read(today, said):
 
 
 def test_does_not_choose_between_two_cards_named_in_one_message():
-    assert _read("comprei 50 transporte posto azul verde") == Unclear(("account",))
+    assert _read("comprei 50 transporte posto azul verde") == Unclear(("accounts",), {"accounts": ("Azul", "Verde")})
 
 
 def test_does_not_choose_between_two_categories_named_in_one_message():
-    assert _read("comprei 50 mercado loja alimentacao azul") == Unclear(("category",))
+    assert _read("comprei 50 mercado loja alimentacao azul") == Unclear(
+        ("categories",), {"categories": ("Mercado", "Alimentação")}
+    )
+
+
+def test_takes_the_category_said_alone_between_commas_over_one_in_the_name_of_the_place():
+    got = _read("comprei 22,5 mercado exemplo, alimentação, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.amount, got.category_id, got.description) == (Decimal("22.50"), FOOD.id, "mercado exemplo")
+
+
+def test_takes_what_is_said_with_the_verb_for_what_was_bought_when_a_category_stands_alone_later():
+    got = _read("comprei 50 mercado, alimentação, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (FOOD.id, "mercado")
+
+
+def test_does_not_choose_between_two_categories_each_alone_between_commas():
+    assert _read("comprei 50 loja, mercado, alimentação, azul") == Unclear(
+        ("categories",), {"categories": ("Mercado", "Alimentação")}
+    )
+
+
+#: A category whose name begins with the name of a way of paying.
+PENDING = Named(uuid.uuid4(), "Fintech a identificar")
+
+
+@pytest.mark.parametrize("through", ["usando", "via", "usando a", "using"])
+def test_does_not_take_how_it_was_paid_for_the_category(through):
+    categories = CATEGORIES + [PENDING]
+
+    named = read(f"comprei 22,5 mercado exemplo, azul {through} fintech", accounts=ACCOUNTS, categories=categories, today=TODAY)
+    alone = read(f"comprei 22,5 mercado exemplo, alimentação, azul {through} fintech", accounts=ACCOUNTS, categories=categories, today=TODAY)
+    none = read(f"comprei 22,5 exemplo, azul {through} fintech", accounts=ACCOUNTS, categories=categories, today=TODAY)
+
+    assert isinstance(named, Purchase) and named.category_id == MARKET.id
+    assert isinstance(alone, Purchase) and alone.category_id == FOOD.id
+    assert alone.description.startswith("mercado exemplo")
+    assert none == Unclear(("category",))
+
+
+def test_takes_a_category_named_by_how_it_begins_when_it_is_not_how_it_was_paid():
+    got = read("comprei 22,5 exemplo, fintech, azul", accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY)
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (PENDING.id, "exemplo")
+
+
+def test_names_the_purchase_by_how_it_was_paid_when_nothing_else_does():
+    got = read(
+        "comprei 22,5 alimentação, azul usando fintech", accounts=ACCOUNTS, categories=CATEGORIES + [PENDING],
+        today=TODAY,
+    )
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (FOOD.id, "fintech")
 
 
 @pytest.mark.parametrize("text", [
@@ -244,8 +301,12 @@ def test_a_number_in_an_accounts_name_is_not_the_price():
 
 
 def test_does_not_choose_between_two_categories_named_by_how_they_begin():
-    assert _read("comprei 50 azul transp alimen") == Unclear(("category",))
-    assert _read("comprei 50 azul mercado transp") == Unclear(("category",))
+    assert _read("comprei 50 azul transp alimen") == Unclear(
+        ("categories",), {"categories": ("Transporte", "Alimentação")}
+    )
+    assert _read("comprei 50 azul mercado transp") == Unclear(
+        ("categories",), {"categories": ("Mercado", "Transporte")}
+    )
 
 
 def test_says_what_is_missing():
@@ -268,6 +329,14 @@ def test_does_not_guess_between_two_categories_that_begin_alike():
         "comprei 10 trans azul", accounts=ACCOUNTS,
         categories=[TRANSPORT, Named(uuid.uuid4(), "Transferências")], today=TODAY,
     )
+
+    assert got == Unclear(("categories",), {"categories": ("Transporte", "Transferências")})
+
+
+def test_does_not_guess_between_two_categories_with_the_same_name():
+    twin = Named(uuid.uuid4(), "Mercado")
+
+    got = read("comprei 10 mercado azul", accounts=ACCOUNTS, categories=CATEGORIES + [twin], today=TODAY)
 
     assert got == Unclear(("category",))
 

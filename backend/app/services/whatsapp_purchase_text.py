@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
@@ -23,8 +23,10 @@ _VERBS = {"comprei", "gastei", "paguei", "bought", "spent", "paid"}
 _SMALL = {
     "a", "o", "as", "os", "um", "uma", "no", "na", "nos", "nas", "em", "de", "do", "da", "dos", "das",
     "com", "pelo", "pela", "por", "pra", "para", "e", "at", "in", "on", "the", "with", "of",
-    "cartao", "card", "credito", "credit",
+    "cartao", "card", "credito", "credit", "usando", "via", "using", "through",
 }
+#: What comes after one of these is how it was paid, never what it was: "usando a carteira".
+_THROUGH = {"usando", "via", "using", "through"}
 _COINS = {"reais", "real", "conto", "contos", "pila", "pilas"}
 _THOUSANDS = {"mil", "thousand"}
 _PARTS = {"x", "vezes", "parcelas", "prestacoes", "times", "installments"}
@@ -102,10 +104,12 @@ class Purchase:
 @dataclass(frozen=True)
 class Unclear:
     """What the message has to say and does not, or says in a way that cannot
-    be read: "amount", "account", "category", "day", or "numbers" when it
-    has a number that nothing explains."""
+    be read: "amount", "account", "category", "day", "numbers" when it has a
+    number that nothing explains, and "accounts" or "categories" when it
+    names more than one, which `heard` then lists."""
 
     missing: tuple[str, ...]
+    heard: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def _plain(text: str) -> str:
@@ -114,11 +118,17 @@ def _plain(text: str) -> str:
     return "".join(char for char in stripped if not unicodedata.combining(char))
 
 
-def _words(text: str) -> list[str]:
+def _stretches(text: str) -> list[list[str]]:
+    """The words of each stretch between commas."""
     spaced = re.sub(r"(?i)r\$\s+", "r$", text)
     # A comma between digits is the cents; any other one separates.
-    parts = re.split(r"\s+|,(?!\d)|(?<!\d),", spaced)
-    return [word for word in (part.strip(".;:!?()\"'") for part in parts if part) if word]
+    stretches = (stretch.split() for stretch in re.split(r",(?!\d)|(?<!\d),", spaced))
+    cleaned = ([word for word in (raw.strip(".;:!?()\"'") for raw in stretch) if word] for stretch in stretches)
+    return [stretch for stretch in cleaned if stretch]
+
+
+def _words(text: str) -> list[str]:
+    return [word for stretch in _stretches(text) for word in stretch]
 
 
 def is_purchase(text: str) -> bool:
@@ -139,14 +149,47 @@ class _Message:
     """The words of a message, crossed out as each one is understood."""
 
     def __init__(self, text: str):
-        self.words = _words(text)
+        stretches = _stretches(text)
+        self.words = [word for stretch in stretches for word in stretch]
+        #: Which stretch between commas each word is in.
+        self.stretch = [number for number, stretch in enumerate(stretches) for _ in stretch]
         # "1º" is 1.
         self.plain = [_ORDINAL.sub(r"\1", _plain(word)) for word in self.words]
         self.left = [True] * len(self.words)
+        #: Words read as the name of an account or a category.
+        self.names: set[int] = set()
+        #: Words of a name that turned out to be part of what was bought.
+        self.kept: set[int] = set()
 
     def take(self, *positions: int) -> None:
         for position in positions:
             self.left[position] = False
+
+    def name(self, *positions: int) -> None:
+        self.take(*positions)
+        self.names.update(positions)
+
+    def give_back(self, *positions: int) -> None:
+        """These words name the purchase after all: a number in them is still not the price."""
+        for position in positions:
+            self.left[position] = True
+        self.names.difference_update(positions)
+        self.kept.update(positions)
+
+    def alone(self, positions: tuple[int, ...]) -> bool:
+        """Nothing else is said in the stretch between commas these words are in."""
+        return all(
+            other in positions or self.plain[other] in _SMALL or (not self.left[other] and other not in self.names)
+            for other in range(len(self.words))
+            if self.stretch[other] == self.stretch[positions[0]]
+        )
+
+    def paid_through(self, position: int) -> bool:
+        """The word comes after "usando" or "via", articles aside."""
+        before = position - 1
+        while before >= 0 and self.plain[before] in _SMALL - _THROUGH:
+            before -= 1
+        return before >= 0 and self.plain[before] in _THROUGH
 
     def open_at(self, position: int) -> bool:
         return 0 <= position < len(self.words) and self.left[position]
@@ -159,7 +202,7 @@ class _Message:
         return None
 
     def unread(self) -> list[str]:
-        return [word for word, left in zip(self.plain, self.left) if left]
+        return [word for position, word in enumerate(self.plain) if self.left[position] and position not in self.kept]
 
     def rest(self) -> str:
         kept = [position for position, left in enumerate(self.left) if left]
@@ -311,39 +354,77 @@ def _same(first: Named, second: Named) -> bool:
     return _plain(first.name) == _plain(second.name)
 
 
-def _by_name(message: _Message, choices: list[Named]) -> list[Named]:
+@dataclass(frozen=True)
+class _Found:
+    choice: Named
+    at: tuple[int, ...]
+
+
+def _by_name(message: _Message, choices: list[Named]) -> list[_Found]:
     """The ones the message names in full. A longer name is looked for before
     a shorter, and a card stands for an account of the same name; two of one
     name that no card settles are both given back."""
-    found: list[Named] = []
+    found: list[_Found] = []
     for choice in sorted(choices, key=lambda choice: -len(_words(choice.name))):
         name = [_plain(word) for word in _words(choice.name)]
         start = message.find(name) if name else None
         if start is None:
             continue
-        message.take(*range(start, start + len(name)))
+        at = tuple(range(start, start + len(name)))
+        message.name(*at)
         alike = [other for other in choices if _same(other, choice)]
         cards = [other for other in alike if other.is_card]
-        found.extend(cards if len(cards) == 1 else alike)
+        found.extend(_Found(other, at) for other in (cards if len(cards) == 1 else alike))
     return found
 
 
-def _by_start(message: _Message, choices: list[Named]) -> list[Named]:
+def _by_start(message: _Message, choices: list[Named]) -> list[_Found]:
     """The ones a word of the message begins the name of."""
-    found: list[Named] = []
+    found: list[_Found] = []
     for position, word in enumerate(message.plain):
         if not message.left[position] or len(word) < _PREFIX:
             continue
         begun = [choice for choice in choices if _plain(choice.name).startswith(word)]
         if begun:
-            message.take(position)
-            found.extend(choice for choice in begun if choice not in found)
+            message.name(position)
+            found.extend(_Found(choice, (position,)) for choice in begun)
     return found
 
 
-def _only(found: list[Named]) -> Optional[Named]:
-    """Two named in one message are no answer."""
-    return found[0] if len(found) == 1 else None
+def _in_order(found: list[_Found]) -> list[_Found]:
+    """As the message says them, each choice once."""
+    seen: list[_Found] = []
+    for one in sorted(found, key=lambda one: one.at):
+        if all(one.choice is not other.choice for other in seen):
+            seen.append(one)
+    return seen
+
+
+def _heard(found: list[_Found]) -> tuple[str, ...]:
+    """The names of more than one, for the person to be told which; none when
+    they all share a name, which telling would not settle."""
+    names = tuple(dict.fromkeys(one.choice.name for one in found))
+    return names if len(names) > 1 else ()
+
+
+def _category(message: _Message, found: list[_Found]) -> list[_Found]:
+    """Which of the categories the message names is the purchase's.
+
+    What comes after "usando" or "via" is how it was paid. Of the rest, one
+    said alone between commas is the category, and the stretch with the verb
+    is where what was bought goes: "comprei 50 mercado, lazer" is leisure
+    bought at a market. Without one alone, it is whichever the message names.
+    Two left at the end of this are both given back, to be asked about.
+    """
+    named = [one for one in found if not message.paid_through(one.at[0])]
+    alone = [one for one in named if message.alone(one.at)]
+    later = [one for one in alone if message.stretch[one.at[0]] > 0]
+    chosen = _in_order(later or alone or named)
+    for one in found:
+        # Any other is a word of what was bought or of how it was paid.
+        if len(chosen) != 1 or one.choice is not chosen[0].choice:
+            message.give_back(*one.at)
+    return chosen
 
 
 def read(text: str, *, accounts: list[Named], categories: list[Named], today: date) -> Purchase | Unclear:
@@ -352,7 +433,8 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
         message.take(0)
 
     # Names first: a number in one is not the price.
-    account = _only(_by_name(message, accounts))
+    paid_with = _in_order(_by_name(message, accounts))
+    account = paid_with[0].choice if len(paid_with) == 1 else None
     named = _by_name(message, categories)
     parts = _installments(message)
     on = _day(message, today)
@@ -361,9 +443,11 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
         whole = parts.each * parts.count
         # A whole price said too has to agree with the parts.
         amount = whole if not parts.unclear and amount in (None, whole) else None
-    category = _only(named + [choice for choice in _by_start(message, categories) if choice not in named])
+    counted_in = _category(message, named + _by_start(message, categories))
+    category = counted_in[0].choice if len(counted_in) == 1 else None
 
     missing = []
+    heard = {}
     # Each part is at least a cent, as when it is told on the screen.
     if amount is None or amount <= 0 or parts.count < 1 or amount * 100 < parts.count:
         missing.append("amount")
@@ -371,15 +455,18 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
         # A number nothing explained, in digits or in words: which one is the price is not chosen.
         missing.append("numbers")
     if account is None:
-        missing.append("account")
+        # More than one is said by name, for the person to leave one.
+        heard["accounts"] = _heard(paid_with)
+        missing.append("accounts" if heard["accounts"] else "account")
     if category is None:
-        missing.append("category")
+        heard["categories"] = _heard(counted_in)
+        missing.append("categories" if heard["categories"] else "category")
     if on is None or any(word in _SAY_A_DAY for word in message.unread()):
         # A day said in a way that was not read is not taken for today.
         missing.append("day")
         on = None
     if missing or amount is None or account is None or category is None or on is None:
-        return Unclear(tuple(missing))
+        return Unclear(tuple(missing), {key: names for key, names in heard.items() if names})
 
     return Purchase(
         amount=amount.quantize(Decimal("0.01")),
