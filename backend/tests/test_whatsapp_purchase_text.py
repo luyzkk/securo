@@ -229,6 +229,48 @@ def test_a_category_named_in_full_after_how_it_was_paid_is_still_the_category(te
     assert isinstance(got, Purchase) and got.category_id == category.id
 
 
+@pytest.mark.parametrize("text", [
+    "comprei 50 no mercado, azul, categoria alimentação", "comprei 50 no mercado, azul, alimentação mesmo",
+])
+def test_a_category_alone_with_the_verb_does_not_win_over_one_said_later_among_other_words(text):
+    assert _read(text) == Unclear(("categories",), {"categories": ("Mercado", "Alimentação")})
+
+
+def test_a_category_said_after_the_comma_is_the_one_whatever_stands_beside_it():
+    got = read(
+        "comprei 50 mercado exemplo, alimentação usando fintech, azul", accounts=ACCOUNTS,
+        categories=CATEGORIES + [PENDING], today=TODAY,
+    )
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (FOOD.id, "mercado exemplo usando fintech")
+
+
+def test_takes_the_category_said_alone_when_it_is_also_said_among_other_words():
+    got = _read("comprei 50 farmácia, coisa de transporte urgente, transporte, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (TRANSPORT.id, "farmácia coisa de transporte urgente")
+
+
+def test_keeps_the_word_of_the_card_in_the_name_of_the_place():
+    got = _read("comprei 50 posto azul, transporte, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.account_id, got.category_id, got.description) == (BLUE.id, TRANSPORT.id, "posto azul")
+
+
+def test_an_account_and_a_category_of_one_name_are_each_read_once():
+    food_card = Named(uuid.uuid4(), "Alimentação", is_card=True)
+
+    got = read("comprei 50 padaria, alimentação, alimentação", accounts=ACCOUNTS + [food_card], categories=CATEGORIES, today=TODAY)
+    two = read("comprei 50 mercado, alimentação, alimentação", accounts=ACCOUNTS + [food_card], categories=CATEGORIES, today=TODAY)
+
+    assert isinstance(got, Purchase)
+    assert (got.account_id, got.category_id, got.description) == (food_card.id, FOOD.id, "padaria")
+    assert two == Unclear(("categories",), {"categories": ("Mercado", "Alimentação")})
+
+
 def test_keeps_the_word_of_the_category_in_the_name_of_the_place_when_it_is_also_said_alone():
     got = _read("comprei 22,5 mercado exemplo, mercado, azul")
 

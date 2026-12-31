@@ -189,6 +189,10 @@ class _Message:
             if self.stretch[other] == self.stretch[positions[0]]
         )
 
+    def with_the_verb(self, position: int) -> bool:
+        """The word is before the first comma, where what was bought is said."""
+        return self.stretch[position] == 0
+
     def paid_through(self, position: int) -> bool:
         """The word comes after "usando", between the same commas."""
         return any(
@@ -407,6 +411,16 @@ def _in_order(found: list[_Found]) -> list[_Found]:
     return seen
 
 
+def _once(message: _Message, found: list[_Found]) -> list[_Found]:
+    """Each choice where the message says it alone between commas, or else
+    wherever it says it: said a second time, it is a word of something else."""
+    alone = [one for one in found if message.alone(one.at)]
+    return [
+        one for one in found
+        if one in alone or all(other.choice is not one.choice for other in alone)
+    ]
+
+
 def _heard(found: list[_Found]) -> tuple[str, ...]:
     """The names of more than one, for the person to be told which; none when
     they all share a name, which telling would not settle."""
@@ -418,15 +432,19 @@ def _category(message: _Message, found: list[_Found]) -> list[_Found]:
     """Which of the categories the message names is the purchase's.
 
     A place may have the word of a category in its name ("mercado exemplo,
-    lazer"), so one named in full and alone between commas is the category;
-    without one, it is whichever the message names. A word that only begins
-    the name of one is not it after "usando", up to the comma: that is how it
-    was paid. Two left at the end of this are both given back, to be asked
-    about.
+    lazer"): one named in full among other words before the first comma,
+    where what was bought is said, gives way to one named in full alone or
+    after that comma. So does a word that only begins the name of one, which
+    after "usando", up to the comma, is not one at all: that is how it was
+    paid. Without one to give way to, it is whichever the message names. Two
+    left at the end of this are both given back, to be asked about.
     """
     named = [one for one in found if one.in_full or not message.paid_through(one.at[0])]
-    alone = [one for one in named if one.in_full and message.alone(one.at)]
-    chosen = _in_order(alone or named)
+    clear = [
+        one for one in named
+        if one.in_full and (message.alone(one.at) or not message.with_the_verb(one.at[0]))
+    ]
+    chosen = _in_order(_once(message, clear or named))
     for one in found:
         # Any other, the same category said a second time too, is a word of
         # what was bought or of how it was paid.
@@ -441,7 +459,12 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
         message.take(0)
 
     # Names first: a number in one is not the price.
-    paid_with = _in_order(_by_name(message, accounts))
+    said = _by_name(message, accounts)
+    paid_with = _in_order(_once(message, said))
+    for one in said:
+        # The account said a second time is a word of something else.
+        if all(one.at != kept.at for kept in paid_with):
+            message.give_back(*one.at)
     account = paid_with[0].choice if len(paid_with) == 1 else None
     message.paid_with.update(message.names)
     named = _by_name(message, categories)
