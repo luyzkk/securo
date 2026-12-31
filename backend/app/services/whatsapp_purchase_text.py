@@ -159,6 +159,8 @@ class _Message:
         self.left = [True] * len(self.words)
         #: Words read as the name of an account or a category.
         self.names: set[int] = set()
+        #: The ones of them that name the account.
+        self.paid_with: set[int] = set()
         #: Words of a name that turned out to be part of what was bought.
         self.kept: set[int] = set()
 
@@ -178,9 +180,11 @@ class _Message:
         self.kept.update(positions)
 
     def alone(self, positions: tuple[int, ...]) -> bool:
-        """Nothing else is said in the stretch between commas these words are in."""
+        """Nothing else is said of what was bought in the stretch between commas
+        these words are in: how it was paid may stand beside them."""
         return all(
-            other in positions or self.plain[other] in _SMALL or (not self.left[other] and other not in self.names)
+            other in positions or other in self.paid_with or self.plain[other] in _SMALL
+            or (not self.left[other] and other not in self.names)
             for other in range(len(self.words))
             if self.stretch[other] == self.stretch[positions[0]]
         )
@@ -195,12 +199,14 @@ class _Message:
     def open_at(self, position: int) -> bool:
         return 0 <= position < len(self.words) and self.left[position]
 
-    def find(self, name: list[str]) -> Optional[int]:
-        """Where these words stand in a row, none of them understood yet."""
+    def find(self, name: list[str]) -> list[int]:
+        """Each place these words stand in a row, none of them understood yet."""
+        found: list[int] = []
         for start in range(len(self.plain) - len(name) + 1):
-            if self.plain[start:start + len(name)] == name and all(self.left[start:start + len(name)]):
-                return start
-        return None
+            taken = found and start < found[-1] + len(name)
+            if not taken and self.plain[start:start + len(name)] == name and all(self.left[start:start + len(name)]):
+                found.append(start)
+        return found
 
     def unread(self) -> list[str]:
         return [word for position, word in enumerate(self.plain) if self.left[position] and position not in self.kept]
@@ -359,23 +365,23 @@ def _same(first: Named, second: Named) -> bool:
 class _Found:
     choice: Named
     at: tuple[int, ...]
+    #: By the whole name, not by how it begins.
+    in_full: bool = True
 
 
 def _by_name(message: _Message, choices: list[Named]) -> list[_Found]:
-    """The ones the message names in full. A longer name is looked for before
-    a shorter, and a card stands for an account of the same name; two of one
-    name that no card settles are both given back."""
+    """The ones the message names in full, each time it does. A longer name
+    is looked for before a shorter, and a card stands for an account of the
+    same name; two of one name that no card settles are both given back."""
     found: list[_Found] = []
     for choice in sorted(choices, key=lambda choice: -len(_words(choice.name))):
         name = [_plain(word) for word in _words(choice.name)]
-        start = message.find(name) if name else None
-        if start is None:
-            continue
-        at = tuple(range(start, start + len(name)))
-        message.name(*at)
         alike = [other for other in choices if _same(other, choice)]
         cards = [other for other in alike if other.is_card]
-        found.extend(_Found(other, at) for other in (cards if len(cards) == 1 else alike))
+        for start in message.find(name) if name else []:
+            at = tuple(range(start, start + len(name)))
+            message.name(*at)
+            found.extend(_Found(other, at) for other in (cards if len(cards) == 1 else alike))
     return found
 
 
@@ -388,7 +394,7 @@ def _by_start(message: _Message, choices: list[Named]) -> list[_Found]:
         begun = [choice for choice in choices if _plain(choice.name).startswith(word)]
         if begun:
             message.name(position)
-            found.extend(_Found(choice, (position,)) for choice in begun)
+            found.extend(_Found(choice, (position,), in_full=False) for choice in begun)
     return found
 
 
@@ -411,18 +417,20 @@ def _heard(found: list[_Found]) -> tuple[str, ...]:
 def _category(message: _Message, found: list[_Found]) -> list[_Found]:
     """Which of the categories the message names is the purchase's.
 
-    What comes after "usando", up to the comma, is how it was paid. Of the
-    rest, one said alone between commas is the category, since a place may
-    have the word of another in its name ("mercado exemplo, lazer"); without
-    one alone, it is whichever the message names. Two left at the end of
-    this are both given back, to be asked about.
+    A place may have the word of a category in its name ("mercado exemplo,
+    lazer"), so one named in full and alone between commas is the category;
+    without one, it is whichever the message names. A word that only begins
+    the name of one is not it after "usando", up to the comma: that is how it
+    was paid. Two left at the end of this are both given back, to be asked
+    about.
     """
-    named = [one for one in found if not message.paid_through(one.at[0])]
-    alone = [one for one in named if message.alone(one.at)]
+    named = [one for one in found if one.in_full or not message.paid_through(one.at[0])]
+    alone = [one for one in named if one.in_full and message.alone(one.at)]
     chosen = _in_order(alone or named)
     for one in found:
-        # Any other is a word of what was bought or of how it was paid.
-        if len(chosen) != 1 or one.choice is not chosen[0].choice:
+        # Any other, the same category said a second time too, is a word of
+        # what was bought or of how it was paid.
+        if len(chosen) != 1 or one is not chosen[0]:
             message.give_back(*one.at)
     return chosen
 
@@ -435,6 +443,7 @@ def read(text: str, *, accounts: list[Named], categories: list[Named], today: da
     # Names first: a number in one is not the price.
     paid_with = _in_order(_by_name(message, accounts))
     account = paid_with[0].choice if len(paid_with) == 1 else None
+    message.paid_with.update(message.names)
     named = _by_name(message, categories)
     parts = _installments(message)
     on = _day(message, today)

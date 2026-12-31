@@ -186,9 +186,54 @@ def test_does_not_choose_between_a_category_alone_with_the_verb_and_one_alone_la
     assert _read("comprei 50 mercado, alimentação, azul") == Unclear(
         ("categories",), {"categories": ("Mercado", "Alimentação")}
     )
-    assert read(
-        "comprei 80 alimentação, azul, pela fintech", accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY,
-    ) == Unclear(("categories",), {"categories": ("Alimentação", "Fintech a identificar")})
+
+
+@pytest.mark.parametrize("text", [
+    "comprei 50 no mercado, alimentação no azul", "comprei 50 no mercado, alimentação no cartão azul",
+    "comprei 50 mercado, alimentação azul",
+])
+def test_a_category_beside_the_card_is_as_alone_as_one_beside_the_verb(text):
+    assert _read(text) == Unclear(("categories",), {"categories": ("Mercado", "Alimentação")})
+
+
+@pytest.mark.parametrize("text,description", [
+    ("comprei 80 alimentação, azul, pela fintech", "fintech"),
+    ("comprei 80 alimentação, azul, transp", "transp"),
+])
+def test_a_word_that_only_begins_a_category_does_not_outrank_one_named_in_full_alone(text, description):
+    got = read(text, accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY)
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (FOOD.id, description)
+
+
+@pytest.mark.parametrize("text,heard", [
+    ("comprei 50 mercado exemplo, azul, pela fintech", ("Mercado", "Fintech a identificar")),
+    ("comprei 50 mercado exemplo, azul, com a fintech", ("Mercado", "Fintech a identificar")),
+    ("comprei 50 mercado exemplo, transp, azul", ("Mercado", "Transporte")),
+])
+def test_a_word_that_only_begins_a_category_does_not_outrank_one_in_the_name_of_the_place(text, heard):
+    got = read(text, accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY)
+
+    assert got == Unclear(("categories",), {"categories": heard})
+
+
+@pytest.mark.parametrize("text,category", [
+    ("comprei 50 na padaria usando o azul em alimentação", FOOD),
+    ("comprei 50 usando o cartão azul na categoria mercado", MARKET),
+    ("comprei 50 usando fintech mercado azul", MARKET),
+])
+def test_a_category_named_in_full_after_how_it_was_paid_is_still_the_category(text, category):
+    got = read(text, accounts=ACCOUNTS, categories=CATEGORIES + [PENDING], today=TODAY)
+
+    assert isinstance(got, Purchase) and got.category_id == category.id
+
+
+def test_keeps_the_word_of_the_category_in_the_name_of_the_place_when_it_is_also_said_alone():
+    got = _read("comprei 22,5 mercado exemplo, mercado, azul")
+
+    assert isinstance(got, Purchase)
+    assert (got.category_id, got.description) == (MARKET.id, "mercado exemplo")
 
 
 def test_does_not_choose_between_two_categories_each_alone_between_commas():
